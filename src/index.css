@@ -1,0 +1,467 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 245 246 248;
+  --fg: 23 23 23;
+  --muted: 119 125 135;
+  --accent: 52 120 246;
+  --card: 255 255 255;
+  --line: 23 23 23;
+  --danger: 229 72 77;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+
+.dark {
+  --bg: 17 19 24;
+  --fg: 245 245 247;
+  --muted: 156 163 175;
+  --accent: 110 168 255;
+  --card: 27 31 38;
+  --line: 245 245 247;
+  --danger: 255 105 109;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 32px rgba(0, 0, 0, 0.35);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  @apply bg-bg text-fg font-sans;
+}
+
+/* 选区必须比 0.25 更实。
+ * 半透明选区有两个代价：① 不能走"不透明矩形快速填充"，每段文字都要做 alpha 混合；
+ * ② 选区属于 backdrop root 的一部分，颜色越虚、覆盖范围越大，弹窗遮罩取背景快照时
+ *    越难命中上一帧的缓存。0.34 在浅色底上仍能看清正文，重绘路径却简单得多。 */
+::selection {
+  background: rgb(var(--accent) / 0.34);
+}
+
+@layer components {
+  /* 卡片基础表面（不做模糊，保持性能） */
+  .card-surface {
+    @apply rounded-2xl border border-line/10 bg-card/70;
+    box-shadow: var(--shadow);
+  }
+  /* 玻璃模糊仅用于悬浮层：侧边栏、顶栏、弹窗 */
+  .glass-blur {
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+  }
+  /* 表单类弹窗面板。刻意不用 .glass-blur 的 28px：
+   *   核半径 28px 意味着每个输出像素要采样约 (2×28+1)² ≈ 3.2k 个输入像素，
+   *   16px 只有约 1.1k，三分之一不到，肉眼几乎分不出差别。
+   *
+   * 底色单独压到 55%（.card-surface 默认 70%）：面板更透，背后页面的色块和
+   * 卡片轮廓能隐约透出来，玻璃才有"折射"的实感。配合 16px 模糊，透出来的
+   * 是色块而不是可辨认的文字，不会显脏。 */
+  .dialog-surface {
+    background-color: rgb(var(--card) / 0.55);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+  }
+  .dark .dialog-surface {
+    background-color: rgb(var(--card) / 0.55);
+  }
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-accent/50;
+  }
+}
+
+/* ============================================================
+ * 背景光晕层（轻量版）
+ * 性能说明：早期版本用 filter: blur(80px) 制造柔边，两个 560/480px 的
+ * 大图层做 80px 核模糊，栅格化成本极高，且它是上方所有 backdrop-filter
+ * 的底层贴图 —— 滚动时逐帧重采样，直接导致掉帧。
+ * 现改为「多段 radial-gradient」：渐变本身即是连续柔和过渡，视觉几无差别，
+ * 但完全不需要滤镜，也不占用合成层显存。
+ * 同时删除 will-change: transform —— 这两个伪元素从不做 transform，
+ * 声明它只会强行提升为独立合成层、常驻显存并妨碍滚动合并。
+ * ============================================================ */
+.app-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout paint;
+}
+.app-ambient::before,
+.app-ambient::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.app-ambient::before {
+  width: 760px;
+  height: 760px;
+  left: -220px;
+  top: -200px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(var(--accent) / 0.55) 0%,
+    rgb(var(--accent) / 0.30) 32%,
+    rgb(var(--accent) / 0.10) 56%,
+    rgb(var(--accent) / 0) 74%
+  );
+}
+.app-ambient::after {
+  width: 680px;
+  height: 680px;
+  right: -200px;
+  bottom: -180px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(168 120 255 / 0.5) 0%,
+    rgb(168 120 255 / 0.27) 32%,
+    rgb(168 120 255 / 0.09) 56%,
+    rgb(168 120 255 / 0) 74%
+  );
+}
+
+/* ============================================================
+ * 轻量静态玻璃（替代 liquid-glass-react）
+ * 保留：模糊、饱和、渐变高光、内阴影、顶部镜面弧
+ * 去除：mousemove 跟随（每次移动两次 setState + 多次强制布局）、
+ *       SVG feDisplacementMap 滤镜链（CPU 执行、滚动时逐帧重算）
+ * transition 只包含颜色，绝不把 filter / backdrop-filter 纳入过渡，
+ * 否则 hover 时浏览器会对模糊做插值，每帧重新采样背景。
+ * ============================================================ */
+.glass-lite {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgb(var(--line) / 0.12);
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.26) 0%,
+      rgb(255 255 255 / 0.08) 46%,
+      rgb(255 255 255 / 0.02) 100%
+    ),
+    rgb(var(--card) / 0.32);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -1px 0 rgb(0 0 0 / 0.04),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 6px 18px rgb(0 0 0 / 0.07);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+/* 顶部镜面高光弧 */
+.glass-lite::after {
+  content: '';
+  position: absolute;
+  inset: 1px 1px auto 1px;
+  height: 52%;
+  border-radius: 10px 10px 46% 46% / 10px 10px 100% 100%;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0));
+  opacity: 0.85;
+  pointer-events: none;
+}
+.glass-lite:hover {
+  background-color: rgb(var(--card) / 0.42);
+}
+.glass-lite:active {
+  transform: scale(0.994);
+}
+.dark .glass-lite {
+  border-color: rgb(255 255 255 / 0.1);
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.1) 0%,
+      rgb(255 255 255 / 0.035) 46%,
+      rgb(255 255 255 / 0.01) 100%
+    ),
+    rgb(var(--card) / 0.46);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 8px 24px rgb(0 0 0 / 0.26);
+}
+.dark .glass-lite::after {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0));
+  opacity: 0.7;
+}
+
+/* ============================================================
+ * 液态玻璃面板（命令面板 / 模态浮层专用）
+ *
+ * 为什么顶栏不能用、这里能用：
+ *   backdrop-filter 的成本取决于「被模糊的那层背景是否在变」。
+ *   顶栏是 sticky 的，滚动时背景逐帧变化 → 每帧都要重新模糊一大片；
+ *   而本面板打开时 body 滚动已锁，背景是静止的 → backdrop-filter 只
+ *   在出现时采样一次，之后就是纯合成。所以这里可以放心用重参数。
+ *
+ * 质感由五层合成，缺一层就"不像玻璃"：
+ *   1. 底色：对角渐变 + 半透明卡片色，让面板本身有明暗走向
+ *   2. 背面：大半径模糊 + 高饱和 + 轻微提亮，把背后的色"泡"开
+ *   3. 内亮环：1px 内描边模拟玻璃边缘的厚度反射
+ *   4. 镜面弧：顶部那道弧形高光，液态玻璃最标志性的一笔
+ *   5. 边缘色散：左右各一道极细的青 / 品红错位描边，模拟折射分光
+ * ============================================================ */
+.glass-panel {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  /* 白色渐变刻意压得很薄（0.30 → 0.02）：玻璃的通透感来自"能看见背后的
+     色块和轮廓"，第一层铺太厚就变成一张白卡。 */
+  background:
+    linear-gradient(
+      158deg,
+      rgb(255 255 255 / 0.30) 0%,
+      rgb(255 255 255 / 0.08) 30%,
+      rgb(255 255 255 / 0.02) 56%,
+      rgb(255 255 255 / 0.18) 100%
+    ),
+    rgb(var(--card) / 0.24);
+  backdrop-filter: blur(18px) saturate(200%) brightness(1.08) contrast(1.04);
+  -webkit-backdrop-filter: blur(18px) saturate(200%) brightness(1.08) contrast(1.04);
+  box-shadow:
+    /* 厚度：内描边 + 顶部 1.5px 镜面线 */
+    inset 0 0 0 1px rgb(255 255 255 / 0.42),
+    inset 0 1.5px 1.5px rgb(255 255 255 / 0.85),
+    inset 0 -24px 36px -28px rgb(0 0 0 / 0.30),
+    /* 外轮廓 + 一圈白色环境光，让面板从模糊背景里"浮"出来 */
+    0 0 0 0.5px rgb(0 0 0 / 0.06),
+    0 0 44px -6px rgb(255 255 255 / 0.38),
+    0 30px 80px -20px rgb(0 0 0 / 0.36),
+    0 10px 26px -12px rgb(0 0 0 / 0.18);
+}
+/* 边缘色散 + 内亮环 */
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow:
+    inset 1.5px 0 2px -1px rgb(110 196 255 / 0.60),
+    inset -1.5px 0 2px -1px rgb(255 140 200 / 0.55),
+    inset 0 1.5px 2px -1px rgb(255 255 255 / 0.75),
+    inset 0 -1.5px 2px -1px rgb(140 175 255 / 0.38);
+  mix-blend-mode: screen;
+}
+/* 顶部镜面弧 */
+.glass-panel::after {
+  content: '';
+  position: absolute;
+  inset: 1px 1px auto 1px;
+  height: 40%;
+  border-radius: 16px 16px 50% 50% / 16px 16px 100% 100%;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.28) 0%,
+    rgb(255 255 255 / 0.09) 52%,
+    rgb(255 255 255 / 0) 100%
+  );
+  mix-blend-mode: screen;
+}
+/* 跟随指针的高光斑：只读 CSS 变量，由 JS 每帧写一次，不触发 React 渲染 */
+.glass-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 0%),
+    rgb(255 255 255 / 0.50) 0%,
+    rgb(255 255 255 / 0.16) 38%,
+    rgb(255 255 255 / 0) 68%
+  );
+  opacity: var(--sheen, 0);
+  transition: opacity 0.35s ease;
+  mix-blend-mode: screen;
+}
+.dark .glass-panel {
+  border-color: rgb(255 255 255 / 0.16);
+  background:
+    linear-gradient(
+      158deg,
+      rgb(255 255 255 / 0.16) 0%,
+      rgb(255 255 255 / 0.05) 36%,
+      rgb(255 255 255 / 0.02) 60%,
+      rgb(255 255 255 / 0.08) 100%
+    ),
+    rgb(var(--card) / 0.50);
+  backdrop-filter: blur(26px) saturate(170%) brightness(1.02);
+  -webkit-backdrop-filter: blur(26px) saturate(170%) brightness(1.02);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.10),
+    inset 0 1px 1px rgb(255 255 255 / 0.22),
+    inset 0 -22px 34px -26px rgb(0 0 0 / 0.60),
+    0 0 0 0.5px rgb(0 0 0 / 0.50),
+    0 28px 70px -18px rgb(0 0 0 / 0.60),
+    0 8px 22px -10px rgb(0 0 0 / 0.40);
+}
+.dark .glass-panel::after {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, rgb(255 255 255 / 0) 100%);
+}
+.dark .glass-sheen {
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 0%),
+    rgb(255 255 255 / 0.26) 0%,
+    rgb(255 255 255 / 0.08) 40%,
+    rgb(255 255 255 / 0) 66%
+  );
+}
+/* 浏览器不支持 backdrop-filter 时退回实色，避免面板变成半透白糊在内容上 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel {
+    background: rgb(var(--card) / 0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-sheen {
+    display: none;
+  }
+}
+
+/* 切页入场：只用 transform + opacity，全程走合成器，不触发重排 */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter 0.16s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
+}
+
+/* 极简滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--muted) / 0.3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--muted) / 0.3);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Markdown 渲染排版 */
+.md-body {
+  @apply text-sm leading-7 text-fg/90;
+}
+.md-body h1 {
+  @apply mb-3 mt-5 text-xl font-semibold first:mt-0;
+}
+.md-body h2 {
+  @apply mb-2.5 mt-5 text-lg font-semibold first:mt-0;
+}
+.md-body h3 {
+  @apply mb-2 mt-4 text-base font-semibold first:mt-0;
+}
+.md-body p {
+  @apply my-2.5;
+}
+.md-body ul {
+  @apply my-2.5 list-disc space-y-1 pl-5;
+}
+.md-body ol {
+  @apply my-2.5 list-decimal space-y-1 pl-5;
+}
+.md-body blockquote {
+  @apply my-3 border-l-2 border-accent/60 pl-3.5 text-muted italic;
+}
+.md-body code {
+  @apply rounded-md bg-fg/10 px-1.5 py-0.5 text-[0.85em] font-mono;
+}
+.md-body pre {
+  @apply my-3 overflow-x-auto rounded-xl bg-fg/5 p-4 text-xs leading-6;
+}
+.md-body pre code {
+  @apply bg-transparent p-0;
+}
+.md-body hr {
+  @apply my-4 border-line/10;
+}
+.md-body a {
+  @apply text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent;
+}
+.md-body strong {
+  @apply font-semibold text-fg;
+}
+/* 倪师三纪阅读区：正文小标题与引用加强调色，只作用于三纪，不影响其它 Markdown 页面 */
+.sanji-md .md-body h3 {
+  @apply mb-2 mt-5 border-l-2 border-accent/70 pl-2.5 text-[13px] font-semibold text-accent first:mt-0;
+}
+.sanji-md .md-body blockquote {
+  @apply my-3 rounded-r-lg border-l-2 border-accent/50 bg-accent/[0.055] py-1.5 pl-3.5 pr-2 text-fg/75 not-italic;
+}
+/* 三纪术语高亮：==…== 标记。用暖色底 + 下划线，克制但可辨 */
+.sanji-md .sanji-mark {
+  @apply rounded bg-amber-500/[0.14] px-0.5 text-fg;
+  box-shadow: inset 0 -1px 0 0 rgb(245 158 11 / 0.35);
+}
+/* 三纪存档点：⟦存档点·标题⟧ 渲染成的分节锚点 */
+.sanji-md .sanji-checkpoint {
+  @apply my-5 flex scroll-mt-24 items-center gap-2 first:mt-0;
+}
+.sanji-md .sanji-checkpoint-dot {
+  @apply h-1.5 w-1.5 shrink-0 rounded-full bg-accent/70;
+}
+.sanji-md .sanji-checkpoint-title {
+  @apply text-[12px] font-semibold tracking-wide text-accent/90;
+}
+.sanji-md .sanji-checkpoint-title::after {
+  content: '';
+  @apply ml-2.5 inline-block h-px w-8 translate-y-[-3px] bg-accent/25 align-middle;
+}
+
+/* ①—⑳ 分条：编号自成一行，正文悬挂缩进对齐 */
+.md-body .md-enum {
+  @apply my-4;
+}
+.md-body .md-enum-head {
+  @apply m-0 flex items-baseline gap-2 font-semibold text-fg;
+}
+.md-body .md-enum-idx {
+  @apply shrink-0 leading-none text-accent;
+}
+.md-body .md-enum-body {
+  @apply mb-0 mt-1.5 pl-6 text-fg/85;
+}
+
+/* range input 苹果风格 */
+input[type='range'] {
+  @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-fg/10;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 999px;
+  background: rgb(var(--accent));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
