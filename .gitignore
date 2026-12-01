@@ -1,0 +1,36 @@
+# 依赖与构建产物
+node_modules/
+dist/
+*.local
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# ---------------------------------------------------------------
+# 以下为个人数据，不随仓库分发（构建前由本地同步脚本生成）
+# ---------------------------------------------------------------
+# Obsidian 日记（由 scripts/sync-archive.mjs 从本地归档目录同步）
+src/data/diary/
+
+# 抖音注意力账本（由 scripts/sync-douyin.mjs 从本地账本目录同步）
+src/data/douyin/days.json
+src/data/douyin/items/
+public/douyin/
+
+# 脱敏词典：含真实姓名，只能用本地的 privacy-rules.json，
+# 新环境请复制 src/data/privacy-rules.example.json 后自行填写
+src/data/privacy-rules.json
+
+# 由本地《倪师三纪》笔记库生成的大体积语料（5 MB+，且为付费课程笔记）
+public/sanji/corpus.json
+
+# 工作区记忆
+.workbuddy/
+
+# 浏览器书签（本机数据，跑 scripts/sync-bookmarks.mjs 生成；新环境用 example 占位）
+src/data/bookmarks.json
+.wbapp_*.genie
