@@ -9,7 +9,7 @@ import {
 import { Card, Empty } from '@/components/ui/primitives'
 import { useAppStore } from '@/store/app'
 import { cn } from '@/lib/utils'
-import { loadDouyinItems, douyinDays, fmtDuration, type DouyinDay, type DouyinItem } from '@/lib/douyin'
+import { loadDouyinItems, loadDouyinInsights, douyinDays, fmtDuration, type DouyinDay, type DouyinItem, type VideoInsight } from '@/lib/douyin'
 
 const TIER_COLOR: Record<string, string> = {
   吸收: 'bg-accent/70',
@@ -24,8 +24,9 @@ function fmtClock(sec: number | null): string {
   return `${Math.floor(sec / 60)}m${sec % 60 ? `${sec % 60}s` : ''}`
 }
 
-function ItemRow({ item }: { item: DouyinItem }) {
+function ItemRow({ item, insight }: { item: DouyinItem; insight?: VideoInsight }) {
   const interactions = item.digg + item.comment + item.collect + item.share
+  const [openInsight, setOpenInsight] = useState(false)
   return (
     <div className="group flex gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-fg/[0.035]">
       <span className="mt-1 w-9 shrink-0 font-mono text-[10px] text-muted/70">{item.watchedAt}</span>
@@ -60,6 +61,26 @@ function ItemRow({ item }: { item: DouyinItem }) {
             {item.tags.map((t) => (
               <span key={t} className="rounded bg-fg/[0.05] px-1.5 py-px text-[10px] text-muted/70">#{t}</span>
             ))}
+          </div>
+        )}
+        {insight && (
+          <div className="mt-1.5">
+            <p className="text-[11px] leading-5 text-fg/80">
+              <span className="mr-1 font-medium text-accent/80">主旨</span>{insight.gist}
+            </p>
+            <button
+              onClick={() => setOpenInsight((v) => !v)}
+              className="focus-ring mt-0.5 inline-flex items-center gap-1 rounded text-[10px] text-muted/70 transition-colors hover:text-accent"
+            >
+              {openInsight ? '收起解析' : '查看解析'}
+              <ChevronDown className={cn('h-3 w-3 transition-transform', openInsight && 'rotate-180')} />
+            </button>
+            {openInsight && (
+              <div className="mt-1.5 rounded-lg border border-line/10 bg-fg/[0.025] px-2.5 py-2">
+                <p className="text-[11px] leading-6 text-fg/75">{insight.analysis}</p>
+                <p className="mt-1.5 text-[9px] leading-4 text-muted/60">解析基于标题与标签推断，仅供参考</p>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -139,18 +160,20 @@ function DayBlock({
 }) {
   const totalTier = day.tiers.reduce((s, t) => s + t.minutes, 0) || 1
   const [items, setItems] = useState<DouyinItem[] | null>(null)
+  const [insights, setInsights] = useState<Record<string, VideoInsight>>({})
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [itemQuery, setItemQuery] = useState('')
   const [loadKey, setLoadKey] = useState(0)
   const loadingRef = useRef(false)
 
-  // 展开时才拉当天明细，避免一次性加载全部
+  // 展开时才拉当天明细，避免一次性加载全部；解析数据与明细并行加载
   useEffect(() => {
     if (!itemsOpen || items !== null || loadingRef.current) return
     loadingRef.current = true
     setLoading(true)
     setError('')
+    loadDouyinInsights(day.date).then(setInsights)
     loadDouyinItems(day.date)
       .then((v) => { setItems(v) })
       .catch((e: unknown) => {
@@ -269,7 +292,12 @@ function DayBlock({
               <p className="py-6 text-center text-[11px] text-muted">没有匹配的视频</p>
             ) : (
               <div className="max-h-[420px] space-y-0.5 overflow-y-auto pr-1">
-                {shownItems.map((it, i) => <ItemRow key={`${it.url}-${i}`} item={it} />)}
+                {shownItems.map((it, i) => {
+                  // 用原始数组里的序号查解析（筛选后 shownItems 的索引会变）
+                  const origIdx = items ? items.indexOf(it) : -1
+                  const insight = origIdx >= 0 ? insights[`${day.date}|${origIdx + 1}`] : undefined
+                  return <ItemRow key={`${it.url}-${i}`} item={it} insight={insight} />
+                })}
               </div>
             )}
           </div>

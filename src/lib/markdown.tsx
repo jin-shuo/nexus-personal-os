@@ -1,4 +1,55 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
+
+/** 梦象解析：白话翻译 / 象征含义 / 生活提示；tone 为吉/凶/平 */
+export interface DreamExplain {
+  w: string
+  s: string
+  p: string
+  tone?: '吉' | '凶' | '平'
+}
+
+/**
+ * 可展开的梦象条目：点「解」展开三段白话解读。
+ * 原文始终原样显示，解析只是增层。
+ */
+function DreamItem({
+  text, ex, kp,
+}: { text: string; ex: DreamExplain; kp: string }) {
+  const [open, setOpen] = useState(false)
+  const toneCls = ex.tone === '凶' ? 'zgjm-tone-bad' : ex.tone === '吉' ? 'zgjm-tone-good' : 'zgjm-tone-flat'
+  return (
+    <li className="zgjm-item">
+      <div className="zgjm-item-row">
+        <span className="zgjm-item-text">{renderInline(text, kp)}</span>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="zgjm-explain-toggle"
+        >
+          {open ? '收起' : '解'}
+        </button>
+      </div>
+      {open && (
+        <div className="zgjm-explain">
+          <div className="zgjm-explain-line">
+            <span className="zgjm-explain-label">白话</span>
+            <span>{ex.w}</span>
+          </div>
+          <div className="zgjm-explain-line">
+            <span className="zgjm-explain-label">象征</span>
+            <span>{ex.s}</span>
+          </div>
+          <div className="zgjm-explain-line">
+            <span className="zgjm-explain-label">提示</span>
+            <span>{ex.p}</span>
+          </div>
+          {ex.tone && <span className={`zgjm-tone ${toneCls}`}>{ex.tone}兆</span>}
+        </div>
+      )}
+    </li>
+  )
+}
 
 /**
  * 轻量 Markdown 渲染器（无第三方依赖）
@@ -62,7 +113,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes
 }
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, explain }: { text: string; explain?: Record<string, DreamExplain> }) {
   if (!text?.trim()) return <p className="text-muted">（无内容）</p>
   const lines = text.split('\n')
   const blocks: ReactNode[] = []
@@ -148,9 +199,12 @@ export function Markdown({ text }: { text: string }) {
       }
       blocks.push(
         <ul key={key++}>
-          {items.map((it, j) => (
-            <li key={j}>{renderInline(it, `ul${key}-${j}`)}</li>
-          ))}
+          {items.map((it, j) => {
+            const ex = explain?.[it]
+            return ex
+              ? <DreamItem key={j} text={it} ex={ex} kp={`ul${key}-${j}`} />
+              : <li key={j}>{renderInline(it, `ul${key}-${j}`)}</li>
+          })}
         </ul>,
       )
       continue

@@ -7,6 +7,10 @@
  * 语料会先经过 scripts/lib/sanji-formalize.mjs 的书面化改写：
  * 去掉课堂互动语与语气词、长段细分、术语高亮、插入存档点。
  * **源文件不改动**，改写只发生在站点这一侧。
+ *
+ * 例外：古籍册（mode:'classic'，如《周公解梦》）不走 formalize——
+ * 那是给课堂讲义设计的口语清理，套到古文上会误伤字句。古籍按 ## 门类
+ * 直接拆成「一章一篇」，原列表逐条保留。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -19,6 +23,7 @@ const BOOKS = [
   { key: 'tianji', dir: '天纪', name: '天纪', sub: '易经体系 · 天机道 / 人间道 / 地脉道' },
   { key: 'renji', dir: '人纪', name: '人纪', sub: '中医五部 · 针灸 / 内经 / 本草 / 伤寒 / 金匮' },
   { key: 'diji', dir: '地纪', name: '地纪', sub: '未竟之作 · 仅存序言与开篇' },
+  { key: 'zgjm', dir: '周公解梦', name: '周公解梦', sub: '古籍梦占 · 原书门类 27 章', mode: 'classic' },
 ]
 
 function clean(text) {
@@ -37,6 +42,64 @@ function clean(text) {
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+}
+
+/**
+ * 古籍册解析：按 Markdown 的 ## 二级标题切章，一章一篇。
+ * 不做书面化改写、不做 clean() 的标题降级——古文原样保留，
+ * 列表由前端渲染器原生支持。首篇（题诗等引言）归入「题解」章。
+ */
+function buildClassicBook(book) {
+  const root = path.join(SRC, book.dir)
+  const chapters = []
+  let articleCount = 0
+  if (!fs.existsSync(root)) return { ...book, chapters: [] }
+
+  const files = walk(root, root).sort((a, b) => a.rel.localeCompare(b.rel, 'zh-CN'))
+  for (const f of files) {
+    const raw = fs.readFileSync(f.full, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+    const lines = raw.split('\n')
+    // 按 ## 切块；H1 书名行略去，书前引言归入「题解」，题诗并入其中
+    const rawBlocks = []
+    let cur = { title: '题解', lines: [] }
+    for (const ln of lines) {
+      const h = /^##\s+(.+)$/.exec(ln.trim())
+      if (h) {
+        if (cur.lines.some((l) => l.trim())) rawBlocks.push(cur)
+        cur = { title: h[1].trim(), lines: [] }
+      } else if (!/^#\s/.test(ln.trim())) {
+        cur.lines.push(ln)
+      }
+    }
+    if (cur.lines.some((l) => l.trim())) rawBlocks.push(cur)
+
+    // 「题解」与「题诗」两块合一，避免书前说明被拆成两个稀疏的章
+    const blocks = []
+    for (const b of rawBlocks) {
+      if (b.title === '题诗' && blocks.length && blocks[blocks.length - 1].title === '题解') {
+        const prev = blocks[blocks.length - 1]
+        prev.title = '题解与题诗'
+        prev.lines.push('', ...b.lines)
+      } else blocks.push(b)
+    }
+
+    for (const b of blocks) {
+      const text = b.lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+      if (text.length < 8) continue
+      chapters.push({
+        name: b.title,
+        count: 1,
+        articles: [{
+          id: `${book.key}/${path.basename(f.rel, '.md')}/${b.title}`,
+          title: b.title,
+          text,
+          words: text.replace(/\s/g, '').length,
+        }],
+      })
+      articleCount++
+    }
+  }
+  return { book, chapters, count: articleCount }
 }
 
 function titleOf(file, firstLine) {
@@ -62,6 +125,15 @@ let articleCount = 0
 for (const book of BOOKS) {
   const root = path.join(SRC, book.dir)
   if (!fs.existsSync(root)) continue
+
+  // 古籍册：走独立解析通道，原文一字不改
+  if (book.mode === 'classic') {
+    const r = buildClassicBook(book)
+    books.push({ ...book, chapters: r.chapters })
+    articleCount += r.count
+    continue
+  }
+
   const files = walk(root, root)
     .sort((a, b) => a.rel.localeCompare(b.rel, 'zh-CN'))
 

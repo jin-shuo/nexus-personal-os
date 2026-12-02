@@ -7,8 +7,8 @@ import { Card, Badge } from '@/components/ui/primitives'
 import { Markdown } from '@/lib/markdown'
 import { cn } from '@/lib/utils'
 import {
-  loadSanji, searchSanji, extractSections, SANJI_OVERVIEW,
-  type SanjiCorpus, type SanjiArticle, type SanjiHit,
+  loadSanji, loadZgjmExplain, searchSanji, extractSections, SANJI_OVERVIEW,
+  type SanjiCorpus, type SanjiArticle, type SanjiHit, type DreamExplainMap,
 } from '@/lib/sanji'
 
 type View = 'overview' | 'read'
@@ -58,6 +58,15 @@ export default function Sanji() {
   const [searching, setSearching] = useState(false)
   const [searched, setSearched] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
+  const [dreamExplain, setDreamExplain] = useState<DreamExplainMap | null>(null)
+
+  // 周公解梦的白话解析按需加载：只在解析数据没到手时拉一次
+  useEffect(() => {
+    if (dreamExplain) return
+    loadZgjmExplain()
+      .then(setDreamExplain)
+      .catch(() => { /* 解析缺失不影响原文阅读 */ })
+  }, [dreamExplain])
 
   // 进入页面即后台预加载语料，检索/目录随时可用
   useEffect(() => {
@@ -171,7 +180,7 @@ export default function Sanji() {
               <BookOpen className="h-5 w-5 text-accent" />
               倪师三纪
             </h1>
-            <p className="mt-1 text-sm text-muted">天纪 · 人纪 · 地纪 · 精读概览与原文检索</p>
+            <p className="mt-1 text-sm text-muted">天纪 · 人纪 · 地纪 · 周公解梦 — 精读概览与原文检索</p>
           </div>
           <span className="hidden items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-[11px] text-accent sm:flex">
             <BookMarked className="h-3 w-3" />
@@ -190,10 +199,10 @@ export default function Sanji() {
 
         <section className="space-y-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent/70">Three volumes</p>
-            <h2 className="text-base font-semibold tracking-tight">三纪分册</h2>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent/70">Collection</p>
+            <h2 className="text-base font-semibold tracking-tight">分册一览</h2>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {SANJI_OVERVIEW.books.map((b) => (
               <button
                 key={b.key}
@@ -347,10 +356,16 @@ export default function Sanji() {
               )}
 
               <div className="sanji-md max-h-[70vh] overflow-y-auto pr-2">
-                <Markdown text={article.text} />
+                <Markdown
+                  text={article.text}
+                  explain={book?.key === 'zgjm' ? (dreamExplain ?? undefined) : undefined}
+                />
+                {book?.key === 'zgjm' && !dreamExplain && (
+                  <p className="mt-3 text-[11px] text-muted">白话解析加载中，稍候即可点开每条的「解」…</p>
+                )}
               </div>
               <div className="mt-5 flex justify-between border-t border-line/10 pt-3 text-[11px] text-muted">
-                <span>倪师三纪 · 书面化整理</span>
+                <span>{book?.key === 'zgjm' ? '周公解梦 · 古籍原文' : '倪师三纪 · 书面化整理'}</span>
                 <button onClick={() => setArticle(null)} className="focus-ring hover:text-accent">返回目录</button>
               </div>
             </>

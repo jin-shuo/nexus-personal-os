@@ -48,6 +48,27 @@ export function loadSanji(): Promise<SanjiCorpus> {
   return cache
 }
 
+/**
+ * 周公解梦白话解析：独立 JSON 懒加载，只有读到该册时才拉取，不进主 bundle。
+ * 结构与 corpus 一致地拼接 sharecode，否则静态资源返回占位页。
+ */
+export type DreamExplainMap = Record<string, { w: string; s: string; p: string; tone?: '吉' | '凶' | '平' }>
+
+let zgjmCache: Promise<DreamExplainMap> | null = null
+
+export function loadZgjmExplain(): Promise<DreamExplainMap> {
+  if (!zgjmCache) {
+    zgjmCache = fetch(withShare('/sanji/zgjm-explain.json'))
+      .then((res) => {
+        if (!res.ok) throw new Error(`解析加载失败（${res.status}）`)
+        return res.json() as Promise<{ items: DreamExplainMap }>
+      })
+      .then((d) => d.items ?? {})   // 文件外层有 version/count 元信息，真正映射在 items 里
+      .catch((err) => { zgjmCache = null; throw err })
+  }
+  return zgjmCache
+}
+
 export interface SanjiHit {
   article: SanjiArticle
   book: string
@@ -84,11 +105,12 @@ export function searchSanji(corpus: SanjiCorpus, query: string): SanjiHit[] {
 
 /** 概览用：不依赖语料的静态说明 */
 export const SANJI_OVERVIEW = {
-  intro: '倪海厦老师《天纪》《人纪》《地纪》学习资料汇编，本站收录纯文字讲义，可按分册、章节浏览，也能全文检索原文。',
+  intro: '倪海厦老师《天纪》《人纪》《地纪》学习资料汇编，另附古籍《周公解梦》。本站收录纯文字资料，可按分册、章节浏览，也能全文检索原文。',
   books: [
     { key: 'tianji', name: '天纪', sub: '易经体系', detail: '天机道 · 人间道 · 地脉道', desc: '六十四卦、紫微斗数、四柱命卦、堪舆风水、手相面相。', order: '可与人纪并行' },
     { key: 'renji', name: '人纪', sub: '中医五部', detail: '针灸 · 内经 · 本草 · 伤寒 · 金匮', desc: '倪师自编教材讲义与课堂扩展笔记。', order: '针灸 → 内经 → 本草 → 伤寒 → 金匮' },
     { key: 'diji', name: '地纪', sub: '未竟之作', detail: '仅存序言与开篇', desc: '倪师 2012 年辞世时尚未完成，无完整版存世。', order: '了解即可' },
+    { key: 'zgjm', name: '周公解梦', sub: '古籍梦占', detail: '原书门类 27 章', desc: '佚名古籍，按天地、身体、草木、禽兽等门类逐条列出梦象断语，保留原文。', order: '随查随阅' },
   ] as const,
   notice: '本站收录内容为个人学习研究用的整理资料，版权归倪海厦老师家属及相关权利人所有；中医内容仅供学术参考，不构成诊疗建议。',
 }

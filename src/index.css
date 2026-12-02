@@ -433,6 +433,41 @@ body {
   @apply ml-2.5 inline-block h-px w-8 translate-y-[-3px] bg-accent/25 align-middle;
 }
 
+/* 周公解梦：每条梦象的「解」按钮与展开的白话解析 */
+.sanji-md .zgjm-item {
+  @apply my-1 list-none;
+}
+.sanji-md .zgjm-item-row {
+  @apply flex items-start gap-2;
+}
+.sanji-md .zgjm-item-text {
+  @apply min-w-0 flex-1 leading-7;
+}
+.sanji-md .zgjm-explain-toggle {
+  @apply focus-ring mt-0.5 shrink-0 rounded-md border border-accent/25 bg-accent/[0.07] px-2 py-0.5 text-[10px] leading-5 text-accent transition hover:bg-accent/[0.14];
+}
+.sanji-md .zgjm-explain {
+  @apply relative my-1.5 space-y-1.5 rounded-xl border border-line/10 bg-fg/[0.025] px-3 py-2.5;
+}
+.sanji-md .zgjm-explain-line {
+  @apply flex gap-2 text-[12px] leading-6 text-fg/80;
+}
+.sanji-md .zgjm-explain-label {
+  @apply w-8 shrink-0 font-medium text-accent/80;
+}
+.sanji-md .zgjm-tone {
+  @apply absolute right-2.5 top-1.5 rounded px-1.5 py-px text-[10px];
+}
+.sanji-md .zgjm-tone-good {
+  @apply bg-emerald-500/10 text-emerald-600;
+}
+.sanji-md .zgjm-tone-bad {
+  @apply bg-rose-500/10 text-rose-600;
+}
+.sanji-md .zgjm-tone-flat {
+  @apply bg-fg/[0.06] text-muted;
+}
+
 /* ①—⑳ 分条：编号自成一行，正文悬挂缩进对齐 */
 .md-body .md-enum {
   @apply my-4;

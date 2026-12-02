@@ -85,6 +85,37 @@ export function loadDouyinItems(date: string): Promise<DouyinItem[]> {
   return p
 }
 
+/**
+ * 视频主旨与解析：按天一个 JSON，走 import.meta.glob 打包成独立 chunk。
+ * 内容为「基于标题/标签/作者/分类的推断解读」，不含观看时间与链接，
+ * 因此可随源码公开；真正的观看流水仍在被 gitignore 的 items/ 与 public/ 中。
+ */
+export interface VideoInsight {
+  gist: string
+  analysis: string
+}
+
+const insightModules = import.meta.glob<{ default: Record<string, VideoInsight> }>('../data/douyin-insights/*.json')
+const insightCache = new Map<string, Promise<Record<string, VideoInsight>>>()
+
+/** 懒加载某天的视频解析；没有则返回空对象，不影响明细正常显示 */
+export function loadDouyinInsights(date: string): Promise<Record<string, VideoInsight>> {
+  const cached = insightCache.get(date)
+  if (cached) return cached
+  const key = `../data/douyin-insights/${date}.json`
+  const loader = insightModules[key]
+  if (!loader) {
+    const p = Promise.resolve({} as Record<string, VideoInsight>)
+    insightCache.set(date, p)
+    return p
+  }
+  const p = loader()
+    .then((m) => (m?.default && typeof m.default === 'object' ? m.default : {}))
+    .catch(() => ({}))
+  insightCache.set(date, p)
+  return p
+}
+
 export function fmtDuration(minutes: number): string {
   const v = Math.round(minutes || 0)
   if (v < 60) return `${v} 分钟`
