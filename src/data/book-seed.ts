@@ -5,6 +5,7 @@
 import type { Book } from '@/types'
 import rawBooks from './books.json'
 import resources from './books-resources.json'
+import { bookCategory } from '@/lib/bookCategory'
 
 interface SeedGroup { name: string; books: { title: string; author: string }[] }
 const data = rawBooks as { groups: SeedGroup[] }
@@ -26,7 +27,7 @@ export function createSeedBooks(): Book[] {
         id: seedId(b.title),
         title: b.title,
         author: b.author,
-        category: group.name,
+        category: bookCategory(group.name),
         url: r?.url ?? '',
         source: r?.source ?? '',
         note: r?.note ?? '',
