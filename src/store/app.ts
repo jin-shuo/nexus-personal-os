@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type Page =
-  | 'overview' | 'mind' | 'self' | 'ai' | 'learning' | 'douyin' | 'gxg'
+  | 'overview' | 'self' | 'ai' | 'douyin' | 'gxg'
   | 'settings' | 'about'
 
 export type Theme = 'light' | 'dark'

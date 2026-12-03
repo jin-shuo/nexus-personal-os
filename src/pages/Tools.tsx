@@ -1,10 +1,9 @@
 import { useMemo, useState, type ComponentType } from 'react'
 import {
-  Wrench, Search, ExternalLink, Folder, ScanText, Sparkles, Video, GraduationCap,
+  Wrench, Search, ExternalLink, Folder, ScanText, Sparkles, Video,
   ArrowUpRight, Link2, RefreshCw,
 } from 'lucide-react'
-import { Card } from '@/components/ui/primitives'
-import { PageHeader } from '@/pages/MindSpace'
+import { Card, PageHeader } from '@/components/ui/primitives'
 import { useAppStore, type Page } from '@/store/app'
 import { cn } from '@/lib/utils'
 import rawBookmarks from '@/data/bookmarks.json'
@@ -51,7 +50,6 @@ const TOOLS: Tool[] = [
 const ROOMS: { name: string; page: Page; icon: ComponentType<{ className?: string }> }[] = [
   { name: '玄学知识库', page: 'gxg', icon: Sparkles },
   { name: '抖音注意力账本', page: 'douyin', icon: Video },
-  { name: '学习', page: 'learning', icon: GraduationCap },
 ]
 
 /* ---------------- 头像色 ---------------- */

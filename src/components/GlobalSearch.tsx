@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import {
-  Lightbulb, NotebookPen, GraduationCap,
+  NotebookPen,
   Bot, Sparkles, FlaskConical, Search, CornerDownLeft, Cpu, Video,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
@@ -25,23 +25,10 @@ interface SearchEntry {
 function buildIndex(): SearchEntry[] {
   const d = useDataStore.getState()
   const entries: SearchEntry[] = []
-  const thoughtIcon = <Lightbulb className="h-4 w-4" />
-  for (const t of d.thoughts) {
-    entries.push({
-      id: `thought-${t.id}`, type: '思想', icon: thoughtIcon,
-      title: t.title, sub: excerpt(t.content, 60), page: 'mind', updatedAt: t.updatedAt,
-    })
-  }
   for (const j of d.journals) {
     entries.push({
       id: `journal-${j.id}`, type: '日记', icon: <NotebookPen className="h-4 w-4" />,
       title: j.title, sub: excerpt(j.content, 60), page: 'self', updatedAt: j.createdAt,
-    })
-  }
-  for (const c of d.courses) {
-    entries.push({
-      id: `course-${c.id}`, type: '课程', icon: <GraduationCap className="h-4 w-4" />,
-      title: c.title, sub: c.category, page: 'learning', updatedAt: c.updatedAt,
     })
   }
   for (const p of d.prompts) {
@@ -168,7 +155,7 @@ export function GlobalSearch() {
               setActiveIdx(0) // 原来靠 useEffect([query]) 重置，等于每次按键多一次渲染
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索思想、日记、课程、Prompt、玄学知识库…"
+            placeholder="搜索日记、Prompt、实验、玄学知识库…"
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted/70"
           />
           {/* 触屏设备没有 Esc 键，移动端隐藏这个提示，把宽度让给输入框 */}
@@ -179,7 +166,7 @@ export function GlobalSearch() {
             <div className="px-4 py-8 text-center text-xs text-muted">
               输入关键词，搜索 NEXUS 中的所有内容
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                {['# 思想', '日记', '课程', 'Prompt', '实验', '玄学知识库'].map((t) => (
+                {['# 日记', 'Prompt', '实验', '玄学知识库'].map((t) => (
                   <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5">{t}</span>
                 ))}
               </div>

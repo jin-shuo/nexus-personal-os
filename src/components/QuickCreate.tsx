@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Lightbulb, ClipboardList, NotebookPen } from 'lucide-react'
+import { ClipboardList, NotebookPen } from 'lucide-react'
 import { useAppStore } from '@/store/app'
 import { useDataStore } from '@/store/data'
 import { useToastStore, toast } from '@/store/toast'
 import { Dialog } from '@/components/ui/dialog'
 import { Button, Input, Textarea, Select, Label } from '@/components/ui/primitives'
-import { uid, todayStr, thoughtCategories } from '@/lib/utils'
+import { uid, todayStr } from '@/lib/utils'
 
-type QuickType = 'thought' | 'task' | 'journal'
+type QuickType = 'task' | 'journal'
 
 const TYPE_TABS: { key: QuickType; label: string; icon: React.ReactNode }[] = [
-  { key: 'thought', label: '思想', icon: <Lightbulb className="h-3.5 w-3.5" /> },
   { key: 'task', label: '任务', icon: <ClipboardList className="h-3.5 w-3.5" /> },
   { key: 'journal', label: '日记', icon: <NotebookPen className="h-3.5 w-3.5" /> },
 ]
@@ -21,7 +20,7 @@ export function QuickCreate() {
   const setOpen = useAppStore((s) => s.setQuickOpen)
   const setPage = useAppStore((s) => s.setPage)
   const addItem = useDataStore((s) => s.addItem)
-  const [type, setType] = useState<QuickType>('thought')
+  const [type, setType] = useState<QuickType>('task')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [priority, setPriority] = useState<'high' | 'medium' | 'low'>('medium')
@@ -35,7 +34,7 @@ export function QuickCreate() {
       setPriority('medium')
       setDueToday(true)
       setError('')
-      setType('thought')
+      setType('task')
     }
   }, [open])
 
@@ -45,21 +44,7 @@ export function QuickCreate() {
       return
     }
     const now = new Date().toISOString()
-    if (type === 'thought') {
-      addItem('thoughts', {
-        id: uid(),
-        title: title.trim(),
-        content: content.trim() || title.trim(),
-        category: 'Personal Thoughts',
-        tags: [],
-        favorite: false,
-        createdAt: now,
-        updatedAt: now,
-        revisions: [],
-      })
-      toast('已记录到思想空间')
-      setPage('mind')
-    } else if (type === 'task') {
+    if (type === 'task') {
       addItem('tasks', {
         id: uid(),
         title: title.trim(),
@@ -121,7 +106,7 @@ export function QuickCreate() {
             value={title}
             onChange={(e) => { setTitle(e.target.value); setError('') }}
             onKeyDown={(e) => e.key === 'Enter' && type !== 'journal' && submit()}
-            placeholder={type === 'thought' ? '一句话概括这个想法…' : type === 'task' ? '要做什么？' : '今天的关键词…'}
+            placeholder={type === 'task' ? '要做什么？' : '今天的关键词…'}
           />
         </div>
         {type === 'task' && (
@@ -153,13 +138,10 @@ export function QuickCreate() {
           <Textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={type === 'thought' ? '展开写（支持 Markdown）…' : type === 'journal' ? '今天发生了什么、感受如何…' : '可选'}
+            placeholder={type === 'journal' ? '今天发生了什么、感受如何…' : '可选'}
             className="min-h-[88px]"
           />
         </div>
-        {type === 'thought' && (
-          <p className="text-[11px] text-muted">保存后可在「思想空间」中调整分类与标签（默认：{thoughtCategories[4]}）</p>
-        )}
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>
     </Dialog>,

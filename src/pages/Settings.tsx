@@ -7,11 +7,10 @@ import { useAppStore } from '@/store/app'
 import { useDataStore, validateData } from '@/store/data'
 import { toast } from '@/store/toast'
 import {
-  Card, CardBody, Button, Input, Label, Select,
+  Card, CardBody, Button, Input, Label, Select, PageHeader,
 } from '@/components/ui/primitives'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { Avatar } from '@/components/ui/avatar'
-import { PageHeader } from '@/pages/MindSpace'
 import { cn, clamp } from '@/lib/utils'
 
 /** 预设头像：内联 SVG data URI，不额外产生网络请求，也不占多少 localStorage */

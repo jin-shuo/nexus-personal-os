@@ -4,10 +4,8 @@ import { AppShell } from '@/components/layout/AppLayout'
 import { GlobalSearch, } from '@/components/GlobalSearch'
 import { QuickCreate, Toaster } from '@/components/QuickCreate'
 import Overview from '@/pages/Overview'
-import MindSpace from '@/pages/MindSpace'
 import SelfSpace from '@/pages/SelfSpace'
 import AIStudio from '@/pages/AIStudio'
-import Learning from '@/pages/Learning'
 import DouyinTimeline from '@/pages/DouyinTimeline'
 import Guanxingge from '@/pages/Guanxingge'
 import SettingsPage from '@/pages/Settings'
@@ -19,10 +17,8 @@ import About from '@/pages/About'
 function renderPage(page: Page) {
   switch (page) {
     case 'overview': return <Overview />
-    case 'mind': return <MindSpace />
     case 'self': return <SelfSpace />
     case 'ai': return <AIStudio />
-    case 'learning': return <Learning />
     case 'douyin': return <DouyinTimeline />
     case 'gxg': return <Guanxingge />
     case 'settings': return <SettingsPage />

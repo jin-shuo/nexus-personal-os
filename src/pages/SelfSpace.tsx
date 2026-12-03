@@ -4,11 +4,10 @@ import { useDataStore } from '@/store/data'
 import { toast } from '@/store/toast'
 import type { JournalEntry } from '@/types'
 import {
-  Card, CardBody, Button, Input, Textarea, Label, Empty,
+  Card, CardBody, Button, Input, Textarea, Label, Empty, PageHeader,
 } from '@/components/ui/primitives'
 import { Dialog, ConfirmDialog } from '@/components/ui/dialog'
 import { Markdown } from '@/lib/markdown'
-import { PageHeader } from '@/pages/MindSpace'
 import { cn, uid, todayStr, excerpt } from '@/lib/utils'
 import { archiveJournalLatest, archiveJournals, getArchiveDay, type ArchiveDay } from '@/lib/archive'
 

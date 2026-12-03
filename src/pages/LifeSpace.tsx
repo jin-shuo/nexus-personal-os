@@ -9,10 +9,9 @@ import { toast } from '@/store/toast'
 import type { Task, TaskPriority, Project, ProjectStatus, Goal, WeeklyReview } from '@/types'
 import {
   Card, CardBody, Button, Input, Textarea, Select, Label, Progress, Badge,
-  Empty, Tabs, DotBadge, IconButton,
+  Empty, Tabs, DotBadge, IconButton, PageHeader,
 } from '@/components/ui/primitives'
 import { Dialog, ConfirmDialog } from '@/components/ui/dialog'
-import { PageHeader } from '@/pages/MindSpace'
 import {
   cn, uid, todayStr, fmtDate, fmtDateShort, daysAgo, addDays, weekStartStr,
   priorityMeta, projectStatusMeta, isOverdue, clamp, lifeEventTypeMeta, catDot,

@@ -8,10 +8,9 @@ import { useDataStore } from '@/store/data'
 import { toast } from '@/store/toast'
 import type { PromptTemplate, Experiment, ExperimentStatus, AIModel, AIModelStatus, AgentWorkflow } from '@/types'
 import {
-  Card, CardBody, Button, Input, Textarea, Select, Label, Badge, Empty, Tabs,
+  Card, CardBody, Button, Input, Textarea, Select, Label, Badge, Empty, Tabs, PageHeader,
 } from '@/components/ui/primitives'
 import { Dialog, ConfirmDialog } from '@/components/ui/dialog'
-import { PageHeader } from '@/pages/MindSpace'
 import {
   cn, uid, todayStr, fmtDate, relativeTime,
   experimentStatusMeta, aiModelStatusMeta, aiModelStatusOrder,

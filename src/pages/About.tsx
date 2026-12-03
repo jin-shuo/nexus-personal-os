@@ -1,6 +1,5 @@
-import { Lightbulb, Fingerprint, Bot, GraduationCap, Sparkles, Info } from 'lucide-react'
-import { Card, CardBody, Badge } from '@/components/ui/primitives'
-import { PageHeader } from '@/pages/MindSpace'
+import { Fingerprint, Bot, Sparkles, Video, Info } from 'lucide-react'
+import { Card, CardBody, Badge, PageHeader } from '@/components/ui/primitives'
 
 const PRINCIPLES = [
   {
@@ -21,10 +20,10 @@ const PRINCIPLES = [
 ]
 
 const MODULES = [
-  { icon: <Lightbulb className="h-4 w-4" />, name: '思想空间', desc: '记录观点、灵感与知识，观察认知的演变轨迹' },
   { icon: <Fingerprint className="h-4 w-4" />, name: '自我空间', desc: '日记——每日归档自动沉淀，加上你手写的记录' },
   { icon: <Bot className="h-4 w-4" />, name: 'AI 实验室', desc: '模型、Agent、Prompt 与实验的探索基地' },
-  { icon: <GraduationCap className="h-4 w-4" />, name: '学习', desc: '课程、知识点、错题与学习统计' },
+  { icon: <Sparkles className="h-4 w-4" />, name: '玄学知识库', desc: '命理档案、藏书阁与倪师三纪，当镜子不当铁律' },
+  { icon: <Video className="h-4 w-4" />, name: '抖音注意力账本', desc: '每日观看明细与主旨解析，看清时间流向哪里' },
 ]
 
 const STACK = ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Framer Motion', 'Zustand', 'Recharts', 'Lucide']
