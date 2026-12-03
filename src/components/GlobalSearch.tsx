@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom'
 import {
   NotebookPen,
   Bot, Sparkles, FlaskConical, Search, CornerDownLeft, Cpu, Video,
+  ClipboardList, Target, FolderKanban,
 } from 'lucide-react'
-import { useAppStore, type Page } from '@/store/app'
+import { useAppStore, type ExecutionTab, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
 import { excerpt, fmtDateShort, relativeTime } from '@/lib/utils'
 import { douyinDays } from '@/lib/douyin'
@@ -19,6 +20,7 @@ interface SearchEntry {
   title: string
   sub: string
   page: Page
+  executionTab?: ExecutionTab
   updatedAt: string
 }
 
@@ -29,6 +31,30 @@ function buildIndex(): SearchEntry[] {
     entries.push({
       id: `journal-${j.id}`, type: '日记', icon: <NotebookPen className="h-4 w-4" />,
       title: j.title, sub: excerpt(j.content, 60), page: 'self', updatedAt: j.createdAt,
+    })
+  }
+  // 执行台：任务、目标、项目重新进入搜索索引
+  for (const t of d.tasks) {
+    if (t.done) continue
+    entries.push({
+      id: `task-${t.id}`, type: '任务', icon: <ClipboardList className="h-4 w-4" />,
+      title: t.title, sub: [t.dueDate ? `截止 ${t.dueDate}` : '未排期', t.note].filter(Boolean).join(' · '),
+      page: 'execution', executionTab: 'tasks', updatedAt: t.createdAt,
+    })
+  }
+  for (const g of d.goals) {
+    if (g.progress >= 100) continue
+    entries.push({
+      id: `goal-${g.id}`, type: '目标', icon: <Target className="h-4 w-4" />,
+      title: g.title, sub: `${g.progress}% · ${g.description || '长期目标'}`,
+      page: 'execution', executionTab: 'goals', updatedAt: g.createdAt,
+    })
+  }
+  for (const p of d.projects) {
+    entries.push({
+      id: `project-${p.id}`, type: '项目', icon: <FolderKanban className="h-4 w-4" />,
+      title: p.title, sub: `${p.progress}% · ${p.description || '项目'}`,
+      page: 'execution', executionTab: 'projects', updatedAt: p.updatedAt,
     })
   }
   for (const p of d.prompts) {
@@ -83,16 +109,20 @@ export function GlobalSearch() {
   const open = useAppStore((s) => s.searchOpen)
   const setOpen = useAppStore((s) => s.setSearchOpen)
   const setPage = useAppStore((s) => s.setPage)
+  const requestExecutionTab = useAppStore((s) => s.requestExecutionTab)
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
 
   // 订阅各集合的**引用**而不只是长度之和。
   // 原实现用 thoughts.length + tasks.length + journals.length 作为版本号，
   // 导致“改课程名 / 改项目进度 / 改目标 / 改时间线”都不会刷新索引（真实 bug）。
-  // 2026-11-29 生活空间下线，tasks/projects/goals/lifeEvents 不再进索引。
+  // 执行台恢复后，tasks/projects/goals 也重新进入索引。
   const thoughts = useDataStore((s) => s.thoughts)
   const journals = useDataStore((s) => s.journals)
   const courses = useDataStore((s) => s.courses)
+  const tasks = useDataStore((s) => s.tasks)
+  const goals = useDataStore((s) => s.goals)
+  const projects = useDataStore((s) => s.projects)
   const prompts = useDataStore((s) => s.prompts)
   const experiments = useDataStore((s) => s.experiments)
   const aiModels = useDataStore((s) => s.aiModels)
@@ -101,7 +131,7 @@ export function GlobalSearch() {
   const index = useMemo(
     () => buildIndex(),
     // buildIndex 内部从 getState() 取最新数据，这些引用仅作为“数据已变”的信号
-    [thoughts, journals, courses, prompts, experiments, aiModels, agents],
+    [thoughts, journals, courses, tasks, goals, projects, prompts, experiments, aiModels, agents],
   )
 
   // 用 deferred 值查询：输入框保持即时响应，重活降低优先级
@@ -126,6 +156,7 @@ export function GlobalSearch() {
   }, [open])
 
   const go = (entry: SearchEntry) => {
+    if (entry.executionTab) requestExecutionTab(entry.executionTab)
     setPage(entry.page)
     setOpen(false)
   }
@@ -155,7 +186,7 @@ export function GlobalSearch() {
               setActiveIdx(0) // 原来靠 useEffect([query]) 重置，等于每次按键多一次渲染
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索日记、Prompt、实验、玄学知识库…"
+            placeholder="搜索任务、目标、日记、Prompt、玄学知识库…"
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted/70"
           />
           {/* 触屏设备没有 Esc 键，移动端隐藏这个提示，把宽度让给输入框 */}
@@ -166,7 +197,7 @@ export function GlobalSearch() {
             <div className="px-4 py-8 text-center text-xs text-muted">
               输入关键词，搜索 NEXUS 中的所有内容
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                {['# 日记', 'Prompt', '实验', '玄学知识库'].map((t) => (
+                {['任务', '目标', '日记', 'Prompt', '玄学知识库'].map((t) => (
                   <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5">{t}</span>
                 ))}
               </div>

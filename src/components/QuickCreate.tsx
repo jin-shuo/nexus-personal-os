@@ -55,7 +55,7 @@ export function QuickCreate() {
         createdAt: now,
       })
       toast('任务已添加')
-      // 生活空间已下线，任务改到总览页查看
+      // 新建后回到总览，能立刻看到今天新增的任务
       setPage('overview')
     } else {
       addItem('journals', {
@@ -164,6 +164,17 @@ export function Toaster() {
         >
           <span className={`h-1.5 w-1.5 rounded-full ${t.type === 'error' ? 'bg-danger' : 'bg-emerald-500'}`} />
           {t.message}
+          {t.action && (
+            <button
+              onClick={() => {
+                t.action?.onClick()
+                useToastStore.getState().dismiss(t.id)
+              }}
+              className="focus-ring ml-1 rounded-full px-2 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent/10"
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>,

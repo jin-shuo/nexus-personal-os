@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Plus, Trash2, Pencil, ChevronLeft, ChevronRight, Calendar as CalendarIcon,
   Target, FolderKanban, ClipboardList, BookOpenCheck, Milestone, Check,
   Flag, GitCommitHorizontal, ArrowRight,
 } from 'lucide-react'
 import { useDataStore } from '@/store/data'
+import { useAppStore, type ExecutionTab } from '@/store/app'
 import { toast } from '@/store/toast'
 import type { Task, TaskPriority, Project, ProjectStatus, Goal, WeeklyReview } from '@/types'
 import {
@@ -17,15 +18,24 @@ import {
   priorityMeta, projectStatusMeta, isOverdue, clamp, lifeEventTypeMeta, catDot,
 } from '@/lib/utils'
 
-type Tab = 'tasks' | 'goals' | 'projects' | 'calendar' | 'review' | 'timeline'
+type Tab = ExecutionTab
 
 export default function LifeSpace() {
   const [tab, setTab] = useState<Tab>('tasks')
+  const requestedTab = useAppStore((s) => s.executionTabRequest)
+  const requestTab = useAppStore((s) => s.requestExecutionTab)
+
+  useEffect(() => {
+    if (!requestedTab) return
+    setTab(requestedTab)
+    requestTab(null)
+  }, [requestedTab, requestTab])
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Life Space"
-        subtitle="生活空间 —— 目标、任务、项目与人生的时间尺度"
+        title="执行台"
+        subtitle="任务、目标与项目的完整管理入口 —— 总览负责聚焦，这里负责推进"
       />
       <Tabs<Tab>
         value={tab}
@@ -34,17 +44,11 @@ export default function LifeSpace() {
           { key: 'tasks', label: '任务' },
           { key: 'goals', label: '目标' },
           { key: 'projects', label: '项目' },
-          { key: 'calendar', label: '日历' },
-          { key: 'review', label: '周复盘' },
-          { key: 'timeline', label: '时间线' },
         ]}
       />
       {tab === 'tasks' && <TasksPanel />}
       {tab === 'goals' && <GoalsPanel />}
       {tab === 'projects' && <ProjectsPanel />}
-      {tab === 'calendar' && <CalendarPanel />}
-      {tab === 'review' && <ReviewPanel />}
-      {tab === 'timeline' && <TimelinePanel />}
     </div>
   )
 }
@@ -135,7 +139,12 @@ function TasksPanel() {
                 </button>
                 <span className={cn('h-2 w-2 shrink-0 rounded-full', priorityMeta[t.priority].dot)} title={`优先级：${priorityMeta[t.priority].label}`} />
                 <div className="min-w-0 flex-1">
-                  <div className={cn('truncate text-sm', t.done && 'text-muted line-through')}>{t.title}</div>
+                  <button
+                    onClick={() => setEditing(t)}
+                    className={cn('focus-ring block max-w-full truncate rounded text-left text-sm transition-colors hover:text-accent', t.done && 'text-muted line-through')}
+                  >
+                    {t.title}
+                  </button>
                   {t.note && <div className="truncate text-[11px] text-muted">{t.note}</div>}
                 </div>
                 {projectName(t.projectId) && <Badge className="hidden shrink-0 sm:inline-flex">{projectName(t.projectId)}</Badge>}
@@ -149,7 +158,7 @@ function TasksPanel() {
                     {fmtDateShort(t.dueDate)}
                   </span>
                 )}
-                <div className="flex shrink-0 gap-0.5 opacity-0 transition group-hover:opacity-100">
+                <div className="flex shrink-0 gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                   <button onClick={() => setEditing(t)} className="rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg" title="编辑">
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
@@ -179,7 +188,7 @@ function TasksPanel() {
   )
 }
 
-function TaskDialog({ task, onClose }: { task: Task | null; onClose: () => void }) {
+export function TaskDialog({ task, onClose }: { task: Task | null; onClose: () => void }) {
   const addItem = useDataStore((s) => s.addItem)
   const updateItem = useDataStore((s) => s.updateItem)
   const projects = useDataStore((s) => s.projects)

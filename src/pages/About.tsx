@@ -1,4 +1,4 @@
-import { Fingerprint, Bot, Sparkles, Video, BookMarked, Info } from 'lucide-react'
+import { Fingerprint, Bot, Sparkles, Video, BookMarked, ClipboardList, Info } from 'lucide-react'
 import { Card, CardBody, Badge, PageHeader } from '@/components/ui/primitives'
 
 const PRINCIPLES = [
@@ -20,6 +20,7 @@ const PRINCIPLES = [
 ]
 
 const MODULES = [
+  { icon: <ClipboardList className="h-4 w-4" />, name: '执行台', desc: '任务、目标与项目的完整管理入口，总览负责聚焦' },
   { icon: <Fingerprint className="h-4 w-4" />, name: '自我空间', desc: '日记——每日归档自动沉淀，加上你手写的记录' },
   { icon: <Bot className="h-4 w-4" />, name: 'AI 实验室', desc: '模型、Agent、Prompt 与实验的探索基地' },
   { icon: <Sparkles className="h-4 w-4" />, name: '玄学知识库', desc: '命理档案与倪师三纪，当镜子不当铁律' },
@@ -75,7 +76,7 @@ export default function About() {
       {/* 模块 */}
       <Card>
         <CardBody>
-          <div className="mb-3.5 text-sm font-semibold">五个空间</div>
+          <div className="mb-3.5 text-sm font-semibold">六个空间</div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {MODULES.map((m) => (
               <div key={m.name} className="flex items-start gap-3 rounded-xl bg-fg/5 p-3.5">

@@ -22,6 +22,7 @@ interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'overview', label: '总览', en: 'Overview', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
+  { key: 'execution', label: '执行台', en: 'Execution', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
   { key: 'self', label: '自我空间', en: 'Self Space', icon: <Fingerprint className="h-[18px] w-[18px]" /> },
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
@@ -277,6 +278,7 @@ function Notifications() {
 /* ---------------- 顶栏 ---------------- */
 
 function TopBar() {
+  const page = useAppStore((s) => s.page)
   const setPage = useAppStore((s) => s.setPage)
   const setMobileNavOpen = useAppStore((s) => s.setMobileNavOpen)
   const setSearchOpen = useAppStore((s) => s.setSearchOpen)
@@ -298,9 +300,11 @@ function TopBar() {
 
       <div className="flex-1" />
 
-      <IconButton onClick={() => setQuickOpen(true)} title="快速创建 (⌘N)">
-        <Plus className="h-[18px] w-[18px]" />
-      </IconButton>
+      {page !== 'overview' && (
+        <IconButton onClick={() => setQuickOpen(true)} title="快速创建 (⌘N)">
+          <Plus className="h-[18px] w-[18px]" />
+        </IconButton>
+      )}
       <Notifications />
       <IconButton onClick={toggleTheme} title={theme === 'dark' ? '切换浅色' : '切换深色'}>
         {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
