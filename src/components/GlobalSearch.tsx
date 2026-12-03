@@ -78,10 +78,10 @@ function buildIndex(): SearchEntry[] {
       page: 'douyin', updatedAt: day.date,
     })
   }
-  // 观星阁 7 个子页：总览 / 手相 / 面相 / 四柱 / 星盘 / 紫微 / 合参
+  // 玄学知识库 7 个子页：总览 / 手相 / 面相 / 四柱 / 星盘 / 紫微 / 合参
   for (const p of gxgPages) {
     entries.push({
-      id: `gxg-${p.key}`, type: '观星阁', icon: <Sparkles className="h-4 w-4" />,
+      id: `gxg-${p.key}`, type: '玄学知识库', icon: <Sparkles className="h-4 w-4" />,
       title: p.h1, sub: p.sections.map((s) => s.title).filter(Boolean).slice(0, 3).join(' · '),
       page: 'gxg', updatedAt: '',
     })
@@ -168,7 +168,7 @@ export function GlobalSearch() {
               setActiveIdx(0) // 原来靠 useEffect([query]) 重置，等于每次按键多一次渲染
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索思想、日记、课程、Prompt、观星阁…"
+            placeholder="搜索思想、日记、课程、Prompt、玄学知识库…"
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted/70"
           />
           {/* 触屏设备没有 Esc 键，移动端隐藏这个提示，把宽度让给输入框 */}
@@ -179,7 +179,7 @@ export function GlobalSearch() {
             <div className="px-4 py-8 text-center text-xs text-muted">
               输入关键词，搜索 NEXUS 中的所有内容
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                {['# 思想', '日记', '课程', 'Prompt', '实验', '观星阁'].map((t) => (
+                {['# 思想', '日记', '课程', 'Prompt', '实验', '玄学知识库'].map((t) => (
                   <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5">{t}</span>
                 ))}
               </div>

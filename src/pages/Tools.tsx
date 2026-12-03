@@ -49,7 +49,7 @@ const TOOLS: Tool[] = [
 
 /** 站内已有空间，做成紧凑入口，不重复左侧导航的视觉重量 */
 const ROOMS: { name: string; page: Page; icon: ComponentType<{ className?: string }> }[] = [
-  { name: '观星阁', page: 'gxg', icon: Sparkles },
+  { name: '玄学知识库', page: 'gxg', icon: Sparkles },
   { name: '抖音注意力账本', page: 'douyin', icon: Video },
   { name: '学习', page: 'learning', icon: GraduationCap },
 ]

@@ -1,6 +1,6 @@
 import rawPages from '@/data/gxg/pages.json'
 
-/** 由 scripts 一次性从观星阁静态站抽取的结构化内容，只读，不进 localStorage */
+/** 由 scripts 一次性从玄学知识库静态站抽取的结构化内容，只读，不进 localStorage */
 export interface GxgCard {
   type: 'card' | 'entry'
   tag: string

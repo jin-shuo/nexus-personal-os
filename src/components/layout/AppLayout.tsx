@@ -27,7 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'learning', label: '学习', en: 'Learning', icon: <GraduationCap className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
-  { key: 'gxg', label: '观星阁', en: 'Astral Archive', icon: <Sparkles className="h-[18px] w-[18px]" /> },
+  { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
 ]
 
 const BOTTOM_ITEMS: NavItem[] = [

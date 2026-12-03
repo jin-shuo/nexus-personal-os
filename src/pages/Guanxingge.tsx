@@ -5,6 +5,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { gxgPages, gxgHrefKey, type GxgBlock, type GxgCard } from '@/lib/gxg'
 import Sanji from '@/pages/Sanji'
+import BookCollection from '@/pages/BookCollection'
 
 const RICH = '[&_strong]:font-semibold [&_strong]:text-fg [&_em]:not-italic [&_em]:text-accent'
 
@@ -259,7 +260,7 @@ export default function Guanxingge() {
   const [zoom, setZoom] = useState<string | null>(null)
   const [palaceOpen, setPalaceOpen] = useState<Record<string, boolean>>({})
   const page = gxgPages.find((p) => p.key === tab) ?? gxgPages[0]
-  const tabs = [...gxgPages.map((p) => ({ key: p.key, label: p.label })), { key: 'sanji', label: '倪师三纪' }]
+  const tabs = [...gxgPages.map((p) => ({ key: p.key, label: p.label })), { key: 'sanji', label: '倪师三纪' }, { key: 'books', label: '藏书阁' }]
 
   return (
     <div className="space-y-5">
@@ -267,9 +268,9 @@ export default function Guanxingge() {
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
             <Sparkles className="h-5 w-5 text-accent" />
-            观星阁
+            玄学知识库
           </h1>
-          <p className="mt-1 text-sm text-muted">相术知识库 · 命理档案 · 当镜子，不当铁律</p>
+          <p className="mt-1 text-sm text-muted">命理档案 · 藏书阁 · 当镜子，不当铁律</p>
         </div>
         <span className="hidden items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-[11px] text-accent sm:flex">
           <ScrollText className="h-3 w-3" />
@@ -283,7 +284,7 @@ export default function Guanxingge() {
         onChange={setTab}
       />
 
-      {tab === 'sanji' ? <Sanji /> : (
+      {tab === 'sanji' ? <Sanji /> : tab === 'books' ? <BookCollection onInternal={(t) => setTab(t)} /> : (
       <>
       <Card className="p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/10 pb-4">
