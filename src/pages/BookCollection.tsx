@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen, ExternalLink, Library, ChevronDown,
   Plus, Pencil, Trash2, BookMarked,
@@ -43,64 +43,78 @@ function BookCard({
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="group flex min-h-[92px] flex-col justify-between rounded-xl border border-line/10 bg-fg/[0.02] px-3 py-2.5 transition-colors hover:border-accent/25 hover:bg-accent/[0.035]">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium leading-snug tracking-tight">{book.title}</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted/70">{book.author || '作者未填'}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-          <button
-            onClick={() => onEdit(book)}
-            className="focus-ring rounded-md p-1 text-muted/60 transition-colors hover:bg-accent/10 hover:text-accent"
-            title="编辑书籍"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => onDelete(book)}
-            className="focus-ring rounded-md p-1 text-muted/60 transition-colors hover:bg-danger/10 hover:text-danger"
-            title="删除书籍"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+    <div className="group relative flex flex-col rounded-xl border border-line/10 bg-fg/[0.02] p-3.5 transition-colors hover:border-accent/25 hover:bg-accent/[0.035]">
+      {/* 操作簇绝对定位：不占书名行宽，也不会把标题挤成两行 */}
+      <div className="absolute right-2 top-2 flex items-center gap-0.5 opacity-100 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+        <button
+          onClick={() => onEdit(book)}
+          className="focus-ring rounded-md p-1 text-muted/60 transition-colors hover:bg-accent/10 hover:text-accent"
+          title="编辑书籍"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <button
+          onClick={() => onDelete(book)}
+          className="focus-ring rounded-md p-1 text-muted/60 transition-colors hover:bg-danger/10 hover:text-danger"
+          title="删除书籍"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
       </div>
-      <div className="mt-2 flex items-center gap-2">
-        {book.note && (
-          <button
-            onClick={() => setOpen((s) => !s)}
-            className="focus-ring inline-flex items-center gap-1 rounded text-[10px] text-muted/60 transition-colors hover:text-accent"
-            aria-expanded={open}
-          >
-            <ChevronDown className={cn('h-3 w-3 transition-transform', open && 'rotate-180')} />
-            {open ? '收起' : '为何读'}
-          </button>
-        )}
-        {book.internal ? (
-          <button
-            onClick={onInternal}
-            className="focus-ring ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-accent transition-colors hover:bg-accent/10"
-          >
-            <BookOpen className="h-3 w-3" /> 站内阅读
-          </button>
-        ) : book.url ? (
-          <a
-            href={book.url}
-            target="_blank"
-            rel="noreferrer"
-            className="focus-ring ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-accent transition-colors hover:bg-accent/10"
-            title={book.source || '打开阅读链接'}
-          >
-            {book.source || '去阅读'} <ExternalLink className="h-3 w-3" />
-          </a>
-        ) : (
-          <span className="ml-auto text-[10px] text-muted/40">暂无阅读入口</span>
-        )}
-      </div>
-      {open && book.note && (
-        <p className="mt-2 border-t border-line/10 pt-2 text-[11px] leading-5 text-muted/80">{book.note}</p>
+
+      <p className="line-clamp-2 pr-12 text-[13.5px] font-medium leading-snug tracking-tight">{book.title}</p>
+      <p className="mt-1 truncate text-[11.5px] text-muted/70">{book.author || '作者未填'}</p>
+
+      {/* 笔记固定占两行：折叠态同组卡片等高，展开只影响自己 */}
+      {book.note ? (
+        <p
+          className={cn(
+            'mt-2 text-[11.5px] leading-[1.7] text-muted/80',
+            open ? 'max-h-[45vh] overflow-y-auto pr-1' : 'line-clamp-2 min-h-[3.4em]',
+          )}
+        >
+          {book.note}
+        </p>
+      ) : (
+        <div className="min-h-[3.4em]" />
       )}
+
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/10 pt-2">
+        <div className="flex min-w-0 items-center">
+          {book.note && (
+            <button
+              onClick={() => setOpen((s) => !s)}
+              className="focus-ring inline-flex items-center gap-1 rounded text-[11px] text-muted/70 transition-colors hover:text-accent"
+              aria-expanded={open}
+            >
+              <ChevronDown className={cn('h-3 w-3 transition-transform', open && 'rotate-180')} />
+              {open ? '收起' : '为何读'}
+            </button>
+          )}
+        </div>
+        <div className="shrink-0">
+          {book.internal ? (
+            <button
+              onClick={onInternal}
+              className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-accent transition-colors hover:bg-accent/10"
+            >
+              <BookOpen className="h-3 w-3" /> 站内阅读
+            </button>
+          ) : book.url ? (
+            <a
+              href={book.url}
+              target="_blank"
+              rel="noreferrer"
+              className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-accent transition-colors hover:bg-accent/10"
+              title={book.source || '打开阅读链接'}
+            >
+              {book.source || '去阅读'} <ExternalLink className="h-3 w-3" />
+            </a>
+          ) : (
+            <span className="text-[11px] text-muted/40">暂无入口</span>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -121,6 +135,16 @@ export default function BookCollection() {
   const [formError, setFormError] = useState('')
   /** 分类改成点选后，用这个标记「正在手输新分类」，避免和已有 chip 抢选中态 */
   const [customCategory, setCustomCategory] = useState(false)
+  /** 为何读文本框：跟着内容长高，避免固定高度把最后一行裁成半行 */
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const el = noteRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    // scrollHeight 含上下 padding，边框 2px；封顶 360px 后改为内部滚动
+    el.style.height = `${Math.min(el.scrollHeight + 2, 360)}px`
+  }, [form.note, adding, editing])
 
   /** 可选分类 = 5 个内置 + 书架上已经出现过的自建分类 */
   const categoryChoices = useMemo(() => {
@@ -199,18 +223,18 @@ export default function BookCollection() {
   }
 
   const formFields = (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       <div>
-        <label className="text-[11px] text-muted">书名 *</label>
+        <label className="mb-1.5 block text-[11px] text-muted">书名 *</label>
         <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="例如：悉达多" />
       </div>
       <div>
-        <label className="text-[11px] text-muted">作者</label>
+        <label className="mb-1.5 block text-[11px] text-muted">作者</label>
         <Input value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} placeholder="例如：赫尔曼·黑塞" />
       </div>
       <div>
-        <label className="text-[11px] text-muted">分类</label>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <label className="mb-1.5 block text-[11px] text-muted">分类</label>
+        <div className="flex flex-wrap gap-1.5">
           {categoryChoices.map((c) => {
             const active = !customCategory && form.category === c
             return (
@@ -254,21 +278,22 @@ export default function BookCollection() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="text-[11px] text-muted">阅读链接</label>
-          <Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://…（公版全文或正版渠道）" />
+          <label className="mb-1.5 block text-[11px] text-muted">阅读链接</label>
+          <Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://…" />
         </div>
         <div>
-          <label className="text-[11px] text-muted">来源</label>
-          <Input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="例如：微信读书 / 维基文库" />
+          <label className="mb-1.5 block text-[11px] text-muted">来源</label>
+          <Input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="微信读书 / 维基文库" />
         </div>
       </div>
       <div>
-        <label className="text-[11px] text-muted">为何读</label>
+        <label className="mb-1.5 block text-[11px] text-muted">为何读</label>
         <Textarea
+          ref={noteRef}
           value={form.note}
           onChange={(e) => setForm({ ...form, note: e.target.value })}
           placeholder="一句话说清这本书的价值…"
-          className="min-h-[72px]"
+          className="!min-h-[118px] resize-none overflow-y-auto"
         />
       </div>
       {formError && <p className="text-xs text-danger">{formError}</p>}
@@ -318,27 +343,31 @@ export default function BookCollection() {
       {/* 分组书架 */}
       {grouped.length === 0 ? (
         <Card><CardBody><Empty icon={<BookMarked className="h-5 w-5" />} title="书架空了" description="点右上角「添加书籍」重新收录" className="py-10" /></CardBody></Card>
-      ) : grouped.map(([name, items]) => (
-        <section key={name} className="space-y-3">
-          <div className="flex items-baseline justify-between border-b border-line/10 pb-2">
-            <h3 className="text-sm font-semibold tracking-tight">
-              <span className="mr-2">{GROUP_ICON[name] || '📚'}</span>{name}
-            </h3>
-            <span className="text-[10px] text-muted/60">{items.length} 本</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((b) => (
-              <BookCard
-                key={b.id}
-                book={b}
-                onEdit={openEdit}
-                onDelete={setDeleting}
-                onInternal={() => { requestGxgTab('sanji'); setPage('gxg') }}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
+      ) : (
+        <div className="space-y-8">
+          {grouped.map(([name, items]) => (
+            <section key={name} className="space-y-3">
+              <div className="flex items-center justify-between gap-3 border-b border-line/10 pb-2.5">
+                <h3 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+                  <span className="leading-none">{GROUP_ICON[name] || '📚'}</span>{name}
+                </h3>
+                <span className="rounded-full bg-fg/[0.05] px-2 py-0.5 text-[11px] text-muted">{items.length} 本</span>
+              </div>
+              <div className="grid items-start gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                {items.map((b) => (
+                  <BookCard
+                    key={b.id}
+                    book={b}
+                    onEdit={openEdit}
+                    onDelete={setDeleting}
+                    onInternal={() => { requestGxgTab('sanji'); setPage('gxg') }}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
 
       {/* 添加 / 编辑弹窗 */}
       <Dialog

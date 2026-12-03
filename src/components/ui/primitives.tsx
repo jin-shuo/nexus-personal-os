@@ -1,3 +1,4 @@
+import { forwardRef } from 'react'
 import type {
   ButtonHTMLAttributes, InputHTMLAttributes, TextareaHTMLAttributes,
   SelectHTMLAttributes, HTMLAttributes, ReactNode,
@@ -91,9 +92,11 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return <input className={cn(fieldBase, className)} {...props} />
 }
 
-export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(fieldBase, 'min-h-[100px] resize-y leading-6', className)} {...props} />
-}
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  function Textarea({ className, ...props }, ref) {
+    return <textarea ref={ref} className={cn(fieldBase, 'min-h-[100px] resize-y leading-6', className)} {...props} />
+  },
+)
 
 export function Select({
   className, children, wrapperClassName, ...props
