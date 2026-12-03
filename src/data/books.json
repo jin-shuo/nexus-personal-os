@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "藏书阁",
-    "count": 39,
+    "count": 42,
     "updated": "2026-12-03"
   },
   "groups": [
@@ -87,7 +87,7 @@
     },
     {
       "name": "文学",
-      "count": 9,
+      "count": 12,
       "books": [
         {
           "title": "月亮与六便士",
@@ -124,6 +124,18 @@
         {
           "title": "艾青诗选",
           "author": "艾青"
+        },
+        {
+          "title": "呐喊",
+          "author": "鲁迅"
+        },
+        {
+          "title": "活着",
+          "author": "余华"
+        },
+        {
+          "title": "穆斯林的葬礼",
+          "author": "霍达"
         }
       ]
     },

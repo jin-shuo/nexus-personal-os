@@ -319,6 +319,8 @@ export interface NexusData {
   /** 藏书阁书目：用户可增删改，删空后不再自动回填 */
   books: Book[]
   booksSeeded?: boolean
+  /** 已经补进过书架的种子批次（见 book-seed 的 SEED_PATCHES），避免重复追加 */
+  booksSeedPatch?: string
   /**
    * 已套用的隐私清洗规则版本。
    * 低于 src/lib/privacy.ts 里的 PRIVACY_VERSION 时，数据进 store 会整份重洗一遍

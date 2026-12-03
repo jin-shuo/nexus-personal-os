@@ -241,6 +241,24 @@
       "source": "",
       "note": "按书单标注为待补项，暂未确定具体书名与资源，留空待后续补充。",
       "verified": false
+    },
+    "呐喊": {
+      "url": "https://weread.qq.com/web/reader/75a323f0813abbf92g015738",
+      "source": "微信读书",
+      "note": "鲁迅第一部小说集，十四篇写出旧中国的病与国民的魂——从《狂人日记》的「吃人」到阿Q的精神胜利，是理解现代中国的起点。",
+      "verified": true
+    },
+    "活着": {
+      "url": "https://weread.qq.com/book-detail?type=1&v=33332bf05cbba0333b1efb4",
+      "source": "微信读书",
+      "note": "福贵送走身边所有亲人仍平静地活着，余华用最朴素的叙述说出「人是为活着本身而活」，读完会重新掂量自己的难。",
+      "verified": true
+    },
+    "穆斯林的葬礼": {
+      "url": "https://weread.qq.com/web/bookDetail/cc0327d0715f702fcc0175e",
+      "source": "微信读书",
+      "note": "玉器世家六十年兴衰，「玉」与「月」两条时间线交错，写三代人在信仰、文化与爱情间的撕扯，茅盾文学奖长篇。",
+      "verified": true
     }
   }
 }

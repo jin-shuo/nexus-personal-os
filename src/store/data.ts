@@ -9,7 +9,7 @@ import type {
 } from '@/types'
 import { createSeed, createSeedModels } from '@/data/seed'
 import { createSeedAgents, createSeedPrompts } from '@/data/seed-ai'
-import { createSeedBooks } from '@/data/book-seed'
+import { createSeedBooks, SEED_PATCHES, CURRENT_SEED_PATCH } from '@/data/book-seed'
 import aiTerms from '@/data/ai-terms.json'
 import { uid } from '@/lib/utils'
 import { PRIVACY_VERSION, scrubAll } from '@/lib/privacy'
@@ -598,6 +598,19 @@ const profile: UserProfile = {
         ...(b.internal === true ? { internal: true } : {}),
       }))
 
+  /* 已接管的书架不会重新播种，所以后来新增的批次要单独补。
+   * 只补批次里登记过的书名，用户自己删掉的旧书不会被复活。 */
+  const appliedPatch = str(d.booksSeedPatch)
+  const pendingTitles = shouldSeedBooks
+    ? []
+    : SEED_PATCHES.filter((p) => p.id > appliedPatch).flatMap((p) => p.titles)
+  const mergedBooks: Book[] = pendingTitles.length
+    ? (() => {
+        const have = new Set(books.map((b) => b.title))
+        return [...books, ...base.books.filter((b) => pendingTitles.includes(b.title) && !have.has(b.title))]
+      })()
+    : books
+
   const result: NexusData = {
     version: 1,
     profile,
@@ -625,8 +638,9 @@ const profile: UserProfile = {
     prompts,
     experiments,
     weeklyReviews,
-    books,
+    books: mergedBooks,
     booksSeeded: shouldSeedBooks ? true : booksTouched,
+    booksSeedPatch: CURRENT_SEED_PATCH,
     privacyVersion: num(d.privacyVersion, 0),
   }
 

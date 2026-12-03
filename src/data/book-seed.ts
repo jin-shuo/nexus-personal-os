@@ -11,6 +11,16 @@ interface SeedGroup { name: string; books: { title: string; author: string }[] }
 const data = rawBooks as { groups: SeedGroup[] }
 const resMap = (resources as { items: Record<string, { url: string; source: string; note: string; verified: boolean; internal?: boolean }> }).items
 
+/**
+ * 后续新增的书目，按批次登记。
+ * 老用户的书架已被 booksSeeded 接管，不会重新播种，
+ * 所以新增的这几本要在 normalize 时按批次补进去；用户删过的旧书不会复活。
+ */
+export const SEED_PATCHES: { id: string; titles: string[] }[] = [
+  { id: '2026-12-03', titles: ['呐喊', '活着', '穆斯林的葬礼'] },
+]
+export const CURRENT_SEED_PATCH = SEED_PATCHES[SEED_PATCHES.length - 1].id
+
 /** 稳定 id：用书名拼音无关的哈希，保证种子每次生成 id 一致 */
 function seedId(title: string): string {
   let h = 0
