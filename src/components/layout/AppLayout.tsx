@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard, Fingerprint, Bot, Video, Sparkles, BookMarked,
+  LayoutDashboard, Bot, Video, Sparkles, BookMarked,
   Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
   ClipboardList, AlertCircle, ChevronRight,
 } from 'lucide-react'
@@ -23,7 +23,6 @@ interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { key: 'overview', label: '总览', en: 'Overview', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
   { key: 'execution', label: '执行台', en: 'Execution', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
-  { key: 'self', label: '自我空间', en: 'Self Space', icon: <Fingerprint className="h-[18px] w-[18px]" /> },
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
@@ -301,7 +300,7 @@ function TopBar() {
       <div className="flex-1" />
 
       {page !== 'overview' && (
-        <IconButton onClick={() => setQuickOpen(true)} title="快速创建 (⌘N)">
+        <IconButton onClick={() => setQuickOpen(true)} title="新建任务 (⌘N)">
           <Plus className="h-[18px] w-[18px]" />
         </IconButton>
       )}

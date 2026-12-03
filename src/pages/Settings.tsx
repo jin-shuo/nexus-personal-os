@@ -325,7 +325,7 @@ function DataSection() {
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
         title="清空本地数据"
-        message="将删除全部思想、日记、任务、课程等个人记录（保留 AI 实验室的履历、工作流与 Prompt 库）。此操作无法撤销。"
+        message="将删除全部任务、目标、项目等个人记录（保留 AI 实验室的履历、工作流、Prompt 库与藏书阁）。此操作无法撤销。"
         confirmLabel="全部清空"
         onConfirm={() => { clearAll(); toast('本地数据已清空', 'info') }}
       />
@@ -363,7 +363,7 @@ function DataAction({
 function ShortcutsSection() {
   const rows = [
     { keys: '⌘ / Ctrl + K', desc: '打开全局搜索' },
-    { keys: '⌘ / Ctrl + N', desc: '快速创建（思想 / 任务 / 日记）' },
+    { keys: '⌘ / Ctrl + N', desc: '新建任务' },
     { keys: 'Esc', desc: '关闭弹窗' },
   ]
   return (

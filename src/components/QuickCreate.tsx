@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ClipboardList, NotebookPen } from 'lucide-react'
 import { useAppStore } from '@/store/app'
 import { useDataStore } from '@/store/data'
 import { useToastStore, toast } from '@/store/toast'
@@ -8,19 +7,17 @@ import { Dialog } from '@/components/ui/dialog'
 import { Button, Input, Textarea, Select, Label } from '@/components/ui/primitives'
 import { uid, todayStr } from '@/lib/utils'
 
-type QuickType = 'task' | 'journal'
-
-const TYPE_TABS: { key: QuickType; label: string; icon: React.ReactNode }[] = [
-  { key: 'task', label: '任务', icon: <ClipboardList className="h-3.5 w-3.5" /> },
-  { key: 'journal', label: '日记', icon: <NotebookPen className="h-3.5 w-3.5" /> },
-]
-
+/**
+ * 快速创建。
+ *
+ * 2026-12-03：日记随「自我空间」一起下线（日记只保留在记忆文档与 Obsidian），
+ * 这里只剩任务。顶部按钮因此改叫「新建任务」，不再需要类型切换。
+ */
 export function QuickCreate() {
   const open = useAppStore((s) => s.quickOpen)
   const setOpen = useAppStore((s) => s.setQuickOpen)
   const setPage = useAppStore((s) => s.setPage)
   const addItem = useDataStore((s) => s.addItem)
-  const [type, setType] = useState<QuickType>('task')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [priority, setPriority] = useState<'high' | 'medium' | 'low'>('medium')
@@ -34,7 +31,6 @@ export function QuickCreate() {
       setPriority('medium')
       setDueToday(true)
       setError('')
-      setType('task')
     }
   }, [open])
 
@@ -43,31 +39,18 @@ export function QuickCreate() {
       setError('请填写标题')
       return
     }
-    const now = new Date().toISOString()
-    if (type === 'task') {
-      addItem('tasks', {
-        id: uid(),
-        title: title.trim(),
-        note: content.trim(),
-        priority,
-        dueDate: dueToday ? todayStr() : undefined,
-        done: false,
-        createdAt: now,
-      })
-      toast('任务已添加')
-      // 新建后回到总览，能立刻看到今天新增的任务
-      setPage('overview')
-    } else {
-      addItem('journals', {
-        id: uid(),
-        title: title.trim(),
-        content: content.trim(),
-        date: todayStr(),
-        createdAt: now,
-      })
-      toast('日记已保存')
-      setPage('self')
-    }
+    addItem('tasks', {
+      id: uid(),
+      title: title.trim(),
+      note: content.trim(),
+      priority,
+      dueDate: dueToday ? todayStr() : undefined,
+      done: false,
+      createdAt: new Date().toISOString(),
+    })
+    toast('任务已添加')
+    // 新建后回到总览，能立刻看到今天新增的任务
+    setPage('overview')
     setOpen(false)
   }
 
@@ -75,8 +58,8 @@ export function QuickCreate() {
     <Dialog
       open={open}
       onClose={() => setOpen(false)}
-      title="快速创建"
-      description="记录一个念头，或是安排一件事"
+      title="新建任务"
+      description="写下要推进的事，今天就让它出现在清单里"
       footer={
         <>
           <Button variant="secondary" onClick={() => setOpen(false)}>取消</Button>
@@ -84,20 +67,6 @@ export function QuickCreate() {
         </>
       }
     >
-      <div className="mb-4 inline-flex gap-1 rounded-xl bg-fg/5 p-1">
-        {TYPE_TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => { setType(t.key); setError('') }}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              type === t.key ? 'bg-card text-fg shadow-sm' : 'text-muted hover:text-fg'
-            }`}
-          >
-            {t.icon}{t.label}
-          </button>
-        ))}
-      </div>
-
       <div className="space-y-3.5">
         <div>
           <Label>标题 *</Label>
@@ -105,40 +74,38 @@ export function QuickCreate() {
             autoFocus
             value={title}
             onChange={(e) => { setTitle(e.target.value); setError('') }}
-            onKeyDown={(e) => e.key === 'Enter' && type !== 'journal' && submit()}
-            placeholder={type === 'task' ? '要做什么？' : '今天的关键词…'}
+            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            placeholder="要做什么？"
           />
         </div>
-        {type === 'task' && (
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>优先级</Label>
-              <Select value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)}>
-                <option value="high">高</option>
-                <option value="medium">中</option>
-                <option value="low">低</option>
-              </Select>
-            </div>
-            <div>
-              <Label>截止日期</Label>
-              <label className="focus-ring flex h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-line/15 bg-card/60 px-3.5 text-sm text-fg/80">
-                <input
-                  type="checkbox"
-                  checked={dueToday}
-                  onChange={(e) => setDueToday(e.target.checked)}
-                  className="h-4 w-4 accent-[rgb(var(--accent))]"
-                />
-                今天到期
-              </label>
-            </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label>优先级</Label>
+            <Select value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)}>
+              <option value="high">高</option>
+              <option value="medium">中</option>
+              <option value="low">低</option>
+            </Select>
           </div>
-        )}
+          <div>
+            <Label>截止日期</Label>
+            <label className="focus-ring flex h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-line/15 bg-card/60 px-3.5 text-sm text-fg/80">
+              <input
+                type="checkbox"
+                checked={dueToday}
+                onChange={(e) => setDueToday(e.target.checked)}
+                className="h-4 w-4 accent-[rgb(var(--accent))]"
+              />
+              今天到期
+            </label>
+          </div>
+        </div>
         <div>
-          <Label>{type === 'task' ? '备注' : '内容'}</Label>
+          <Label>备注</Label>
           <Textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={type === 'journal' ? '今天发生了什么、感受如何…' : '可选'}
+            placeholder="可选"
             className="min-h-[88px]"
           />
         </div>

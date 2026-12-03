@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
   AlertCircle, ArrowUpRight, BookMarked, Bot, Check,
-  ChevronRight, ClipboardList, Fingerprint, Flag, FolderKanban,
-  NotebookPen, Plus, Sparkles, Target, Video,
+  ChevronRight, ClipboardList, Flag, FolderKanban,
+  Plus, Sparkles, Target, Video,
 } from 'lucide-react'
 import { useDataStore } from '@/store/data'
 import { useAppStore, type ExecutionTab, type Page } from '@/store/app'
@@ -16,7 +16,7 @@ import type { Task } from '@/types'
 import { douyinDays } from '@/lib/douyin'
 import { gxgPages } from '@/lib/gxg'
 import {
-  cn, excerpt, fmtDateShort, isOverdue, priorityMeta,
+  cn, fmtDateShort, isOverdue, priorityMeta,
   projectStatusMeta, relativeTime, todayStr,
 } from '@/lib/utils'
 
@@ -52,7 +52,6 @@ export default function Overview() {
   const tasks = useDataStore((s) => s.tasks)
   const goals = useDataStore((s) => s.goals)
   const projects = useDataStore((s) => s.projects)
-  const journals = useDataStore((s) => s.journals)
   const aiModels = useDataStore((s) => s.aiModels)
   const agents = useDataStore((s) => s.agents)
   const prompts = useDataStore((s) => s.prompts)
@@ -108,11 +107,6 @@ export default function Overview() {
     [projects],
   )
 
-  const latestJournal = useMemo(
-    () => [...journals].sort((a, b) => b.date.localeCompare(a.date))[0],
-    [journals],
-  )
-
   const linkedBooks = books.filter((b) => !!b.url).length
   const latestDouyin = douyinDays[0]
 
@@ -144,14 +138,6 @@ export default function Overview() {
       tone: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
       metric: `${board.active.length} 项待办`,
       hint: `${activeGoals.length} 个目标 · ${activeProjects.length} 个项目`,
-    },
-    {
-      page: 'self' as Page,
-      label: '自我空间',
-      icon: <Fingerprint className="h-4 w-4" />,
-      tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
-      metric: `${journals.length} 篇日记`,
-      hint: latestJournal ? `最近 ${latestJournal.date}` : '写下今天',
     },
     {
       page: 'ai' as Page,
@@ -195,7 +181,7 @@ export default function Overview() {
         action={
           <Button onClick={() => setQuickOpen(true)}>
             <Plus className="h-4 w-4" />
-            快速记录
+            添加任务
           </Button>
         }
       />
@@ -337,109 +323,82 @@ export default function Overview() {
           </CardBody>
         </Card>
 
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
-          <Card className="flex flex-col">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-accent" />
-                今日焦点
-              </CardTitle>
-              <button
-                onClick={() => goExecution('goals')}
-                className="focus-ring rounded-lg p-1 text-muted transition-colors hover:bg-fg/5 hover:text-fg"
-                title="管理目标"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </CardHeader>
-            <CardBody className="flex flex-1 flex-col">
-              {focusGoal ? (
-                <>
-                  <button
-                    onClick={() => goExecution('goals')}
-                    className="focus-ring group min-w-0 rounded-xl text-left"
-                  >
-                    <h3 className="line-clamp-2 text-base font-semibold leading-6 transition-colors group-hover:text-accent">
-                      {focusGoal.title}
-                    </h3>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted">
-                      <span className="inline-flex items-center gap-1">
-                        <Flag className="h-3 w-3" />
-                        {focusGoal.targetDate ? `目标 ${fmtDateShort(focusGoal.targetDate)}` : '未设目标日期'}
-                      </span>
-                      <span className="font-mono">{focusGoal.progress}%</span>
-                    </div>
-                    <Progress value={focusGoal.progress} className="mt-2" />
-                  </button>
-
-                  <div className="mt-4 rounded-xl border border-line/10 bg-fg/[0.025] p-3">
-                    <div className="text-[10px] font-medium uppercase tracking-wider text-muted/65">下一步</div>
-                    {nextMilestone ? (
-                      <p className="mt-1.5 text-xs leading-5 text-fg/80">{nextMilestone.title}</p>
-                    ) : (
-                      <p className="mt-1.5 text-xs leading-5 text-muted">
-                        {focusGoal.milestones.length === 0 ? '把目标拆成一个可执行的小步骤' : '里程碑已全部完成，可以推进进度'}
-                      </p>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <Empty
-                  icon={<Target className="h-5 w-5" />}
-                  title="还没有进行中的目标"
-                  description="给未来一个可推进的方向"
-                  className="flex-1 py-6"
-                  action={<Button size="sm" variant="secondary" onClick={() => goExecution('goals')}>设定目标</Button>}
-                />
-              )}
-            </CardBody>
-          </Card>
-
-          <Card className="flex flex-col">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <NotebookPen className="h-4 w-4 text-accent" />
-                最近记录
-              </CardTitle>
-              <button
-                onClick={() => go('self')}
-                className="focus-ring rounded-lg p-1 text-muted transition-colors hover:bg-fg/5 hover:text-fg"
-                title="打开自我空间"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </CardHeader>
-            <CardBody className="flex flex-1 flex-col">
-              {latestJournal ? (
+        <Card className="flex flex-col">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-accent" />
+              今日焦点
+            </CardTitle>
+            <button
+              onClick={() => goExecution('goals')}
+              className="focus-ring rounded-lg p-1 text-muted transition-colors hover:bg-fg/5 hover:text-fg"
+              title="管理目标"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </CardHeader>
+          <CardBody className="flex flex-1 flex-col">
+            {focusGoal ? (
+              <>
                 <button
-                  onClick={() => go('self')}
-                  className="focus-ring group min-w-0 flex-1 rounded-xl text-left"
+                  onClick={() => goExecution('goals')}
+                  className="focus-ring group min-w-0 rounded-xl text-left"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-muted">{latestJournal.date}</span>
-                    {latestJournal.source === 'archive' && (
-                      <span className="rounded-full bg-accent/10 px-1.5 py-px text-[9px] text-accent">归档</span>
-                    )}
-                  </div>
-                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold transition-colors group-hover:text-accent">
-                    {latestJournal.title}
+                  <h3 className="line-clamp-2 text-base font-semibold leading-6 transition-colors group-hover:text-accent">
+                    {focusGoal.title}
                   </h3>
-                  <p className="mt-1.5 line-clamp-3 text-[11px] leading-5 text-muted">
-                    {excerpt(latestJournal.content, 150)}
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted">
+                    <span className="inline-flex items-center gap-1">
+                      <Flag className="h-3 w-3" />
+                      {focusGoal.targetDate ? `目标 ${fmtDateShort(focusGoal.targetDate)}` : '未设目标日期'}
+                    </span>
+                    <span className="font-mono">{focusGoal.progress}%</span>
+                  </div>
+                  <Progress value={focusGoal.progress} className="mt-2" />
                 </button>
-              ) : (
-                <Empty
-                  icon={<NotebookPen className="h-5 w-5" />}
-                  title="还没有日记"
-                  description="把今天写下来，留给未来的自己"
-                  className="flex-1 py-6"
-                  action={<Button size="sm" variant="secondary" onClick={() => setQuickOpen(true)}>写一篇</Button>}
-                />
-              )}
-            </CardBody>
-          </Card>
-        </div>
+
+                <div className="mt-4 rounded-xl border border-line/10 bg-fg/[0.025] p-3">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted/65">下一步</div>
+                  {nextMilestone ? (
+                    <p className="mt-1.5 text-xs leading-5 text-fg/80">{nextMilestone.title}</p>
+                  ) : (
+                    <p className="mt-1.5 text-xs leading-5 text-muted">
+                      {focusGoal.milestones.length === 0 ? '把目标拆成一个可执行的小步骤' : '里程碑已全部完成，可以推进进度'}
+                    </p>
+                  )}
+                </div>
+
+                {focusGoals.length > 1 && (
+                  <div className="mt-auto pt-5">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-muted/65">其他在推进</div>
+                    <div className="mt-1 divide-y divide-line/10">
+                      {focusGoals.slice(1, 4).map((g) => (
+                        <button
+                          key={g.id}
+                          onClick={() => goExecution('goals')}
+                          className="focus-ring group flex w-full items-center gap-2 rounded-lg px-1 py-2 text-left"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-xs text-fg/80 transition-colors group-hover:text-accent">
+                            {g.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] text-muted">{g.progress}%</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <Empty
+                icon={<Target className="h-5 w-5" />}
+                title="还没有进行中的目标"
+                description="给未来一个可推进的方向"
+                className="flex-1 py-6"
+                action={<Button size="sm" variant="secondary" onClick={() => goExecution('goals')}>设定目标</Button>}
+              />
+            )}
+          </CardBody>
+        </Card>
       </div>
 
       {/* 持续推进 */}
@@ -537,17 +496,22 @@ export default function Overview() {
           <h2 className="text-sm font-semibold tracking-tight">空间</h2>
           <p className="mt-0.5 text-[11px] text-muted">从总览直接进入正在使用的模块</p>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          {modules.map((module) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          {modules.map((module, i) => (
             <button
               key={module.page}
               onClick={() => go(module.page)}
-              className="focus-ring group flex min-h-[112px] flex-col justify-between rounded-2xl border border-line/10 bg-card/55 p-3.5 text-left shadow-sm transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-accent/25 hover:bg-card/80"
+              className={cn(
+                'focus-ring group flex min-h-[112px] flex-col justify-between rounded-2xl border border-line/10 bg-card/55 p-3.5 text-left shadow-sm transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-accent/25 hover:bg-card/80',
+                // 五个模块在 2 列布局下会缺一格，最后一张跨列补齐；
+                // 跨列时改成横向排布，避免宽卡里出现大片空白
+                i === modules.length - 1 && 'col-span-2 max-sm:min-h-0 max-sm:flex-row max-sm:items-center max-sm:gap-3 sm:col-span-1',
+              )}
             >
               <span className={cn('flex h-8 w-8 items-center justify-center rounded-xl', module.tone)}>
                 {module.icon}
               </span>
-              <span className="mt-3 block">
+              <span className="mt-3 block max-sm:mt-0">
                 <span className="block text-xs font-semibold">{module.label}</span>
                 <span className="mt-0.5 block text-[11px] text-fg/75">{module.metric}</span>
                 <span className="mt-0.5 block truncate text-[10px] text-muted/70">{module.hint}</span>

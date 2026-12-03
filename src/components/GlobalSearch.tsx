@@ -2,7 +2,6 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import {
-  NotebookPen,
   Bot, Sparkles, FlaskConical, Search, CornerDownLeft, Cpu, Video,
   ClipboardList, Target, FolderKanban,
 } from 'lucide-react'
@@ -27,13 +26,7 @@ interface SearchEntry {
 function buildIndex(): SearchEntry[] {
   const d = useDataStore.getState()
   const entries: SearchEntry[] = []
-  for (const j of d.journals) {
-    entries.push({
-      id: `journal-${j.id}`, type: '日记', icon: <NotebookPen className="h-4 w-4" />,
-      title: j.title, sub: excerpt(j.content, 60), page: 'self', updatedAt: j.createdAt,
-    })
-  }
-  // 执行台：任务、目标、项目重新进入搜索索引
+  // 执行台：任务、目标、项目
   for (const t of d.tasks) {
     if (t.done) continue
     entries.push({
@@ -116,10 +109,7 @@ export function GlobalSearch() {
   // 订阅各集合的**引用**而不只是长度之和。
   // 原实现用 thoughts.length + tasks.length + journals.length 作为版本号，
   // 导致“改课程名 / 改项目进度 / 改目标 / 改时间线”都不会刷新索引（真实 bug）。
-  // 执行台恢复后，tasks/projects/goals 也重新进入索引。
-  const thoughts = useDataStore((s) => s.thoughts)
-  const journals = useDataStore((s) => s.journals)
-  const courses = useDataStore((s) => s.courses)
+  // 日记已从网站下线（只保留记忆文档与 Obsidian），不再参与索引。
   const tasks = useDataStore((s) => s.tasks)
   const goals = useDataStore((s) => s.goals)
   const projects = useDataStore((s) => s.projects)
@@ -131,7 +121,7 @@ export function GlobalSearch() {
   const index = useMemo(
     () => buildIndex(),
     // buildIndex 内部从 getState() 取最新数据，这些引用仅作为“数据已变”的信号
-    [thoughts, journals, courses, tasks, goals, projects, prompts, experiments, aiModels, agents],
+    [tasks, goals, projects, prompts, experiments, aiModels, agents],
   )
 
   // 用 deferred 值查询：输入框保持即时响应，重活降低优先级
@@ -186,7 +176,7 @@ export function GlobalSearch() {
               setActiveIdx(0) // 原来靠 useEffect([query]) 重置，等于每次按键多一次渲染
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索任务、目标、日记、Prompt、玄学知识库…"
+            placeholder="搜索任务、目标、Prompt、玄学知识库…"
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted/70"
           />
           {/* 触屏设备没有 Esc 键，移动端隐藏这个提示，把宽度让给输入框 */}
@@ -197,7 +187,7 @@ export function GlobalSearch() {
             <div className="px-4 py-8 text-center text-xs text-muted">
               输入关键词，搜索 NEXUS 中的所有内容
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                {['任务', '目标', '日记', 'Prompt', '玄学知识库'].map((t) => (
+                {['任务', '目标', 'Prompt', '玄学知识库'].map((t) => (
                   <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5">{t}</span>
                 ))}
               </div>
