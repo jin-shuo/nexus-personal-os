@@ -8,6 +8,7 @@ import SelfSpace from '@/pages/SelfSpace'
 import AIStudio from '@/pages/AIStudio'
 import DouyinTimeline from '@/pages/DouyinTimeline'
 import Guanxingge from '@/pages/Guanxingge'
+import BookCollection from '@/pages/BookCollection'
 import SettingsPage from '@/pages/Settings'
 import About from '@/pages/About'
 
@@ -21,6 +22,7 @@ function renderPage(page: Page) {
     case 'ai': return <AIStudio />
     case 'douyin': return <DouyinTimeline />
     case 'gxg': return <Guanxingge />
+    case 'bookcase': return <BookCollection />
     case 'settings': return <SettingsPage />
     case 'about': return <About />
     // 兜底：生活空间已下线，旧版本持久化或手动输入未知路由时不至于白屏

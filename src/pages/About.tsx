@@ -1,4 +1,4 @@
-import { Fingerprint, Bot, Sparkles, Video, Info } from 'lucide-react'
+import { Fingerprint, Bot, Sparkles, Video, BookMarked, Info } from 'lucide-react'
 import { Card, CardBody, Badge, PageHeader } from '@/components/ui/primitives'
 
 const PRINCIPLES = [
@@ -22,7 +22,8 @@ const PRINCIPLES = [
 const MODULES = [
   { icon: <Fingerprint className="h-4 w-4" />, name: '自我空间', desc: '日记——每日归档自动沉淀，加上你手写的记录' },
   { icon: <Bot className="h-4 w-4" />, name: 'AI 实验室', desc: '模型、Agent、Prompt 与实验的探索基地' },
-  { icon: <Sparkles className="h-4 w-4" />, name: '玄学知识库', desc: '命理档案、藏书阁与倪师三纪，当镜子不当铁律' },
+  { icon: <Sparkles className="h-4 w-4" />, name: '玄学知识库', desc: '命理档案与倪师三纪，当镜子不当铁律' },
+  { icon: <BookMarked className="h-4 w-4" />, name: '藏书阁', desc: '书架实拍书目与阅读入口，可自行添加、编辑、删除' },
   { icon: <Video className="h-4 w-4" />, name: '抖音注意力账本', desc: '每日观看明细与主旨解析，看清时间流向哪里' },
 ]
 

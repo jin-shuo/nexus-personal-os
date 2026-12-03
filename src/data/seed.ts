@@ -1,5 +1,6 @@
 import type { AIModel, NexusData } from '@/types'
 import { uid, daysAgo, todayStr } from '@/lib/utils'
+import { createSeedBooks } from './book-seed'
 
 /**
  * 「使用过的 AI」示例履历
@@ -820,5 +821,7 @@ AI 时代的个人分工原则：
         nextWeek: '把 NEXUS 的 Life 模块打磨到日常可用。',
       },
     ],
+    books: createSeedBooks(),
+    booksSeeded: true,
   }
 }

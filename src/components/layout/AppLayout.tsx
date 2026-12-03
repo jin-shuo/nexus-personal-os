@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard, Fingerprint, Bot, Video, Sparkles,
+  LayoutDashboard, Fingerprint, Bot, Video, Sparkles, BookMarked,
   Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
   ClipboardList, AlertCircle, ChevronRight,
 } from 'lucide-react'
@@ -26,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
+  { key: 'bookcase', label: '藏书阁', en: 'Bookcase', icon: <BookMarked className="h-[18px] w-[18px]" /> },
 ]
 
 const BOTTOM_ITEMS: NavItem[] = [

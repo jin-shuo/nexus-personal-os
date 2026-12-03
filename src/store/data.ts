@@ -3,12 +3,13 @@ import { persist } from 'zustand/middleware'
 import type {
   NexusData, ID, Thought, JournalEntry, MoodRecord, LifeEvent,
   LearningCourse, LearningRecord, Mistake, Task, Project, Goal,
-  AIModel, AgentWorkflow, PromptTemplate, Experiment, WeeklyReview,
+  AIModel, AgentWorkflow, PromptTemplate, Experiment, WeeklyReview, Book,
   UserProfile, Settings, AIModelConfig, AIModelStatus,
   ThoughtCategory, LearningCategory, LifeEventType, TaskPriority, ProjectStatus, ExperimentStatus,
 } from '@/types'
 import { createSeed, createSeedModels } from '@/data/seed'
 import { createSeedAgents, createSeedPrompts } from '@/data/seed-ai'
+import { createSeedBooks } from '@/data/book-seed'
 import aiTerms from '@/data/ai-terms.json'
 import { uid } from '@/lib/utils'
 import { PRIVACY_VERSION, scrubAll } from '@/lib/privacy'
@@ -47,12 +48,12 @@ type Collections =
   | 'thoughts' | 'journals' | 'moods' | 'lifeEvents'
   | 'courses' | 'learningRecords' | 'mistakes'
   | 'tasks' | 'projects' | 'goals' | 'prompts'
-  | 'experiments' | 'weeklyReviews' | 'aiModels' | 'agents'
+  | 'experiments' | 'weeklyReviews' | 'aiModels' | 'agents' | 'books'
 
 const REQUIRED_ARRAYS: Collections[] = [
   'thoughts', 'journals', 'moods', 'lifeEvents', 'courses', 'learningRecords',
   'mistakes', 'tasks', 'projects', 'goals', 'aiModels', 'agents', 'prompts',
-  'experiments', 'weeklyReviews',
+  'experiments', 'weeklyReviews', 'books',
 ]
 
 export interface DataState extends NexusData {
@@ -576,6 +577,27 @@ const profile: UserProfile = {
       }))
     : base.weeklyReviews
 
+  /* ---- 藏书阁 ----
+   * booksSeeded 区分「从没建过书架」与「用户自己删空了」。
+   * 字段缺失 / 空数组且未接管 → 用 base.books（档案 40 本）播种；
+   * 一旦接管，空数组就是用户的选择，不再回填。 */
+  const rawBooks = Array.isArray(d.books) ? objArr(d.books) : null
+  const booksTouched = bool(d.booksSeeded)
+  const shouldSeedBooks = !rawBooks || (rawBooks.length === 0 && !booksTouched)
+  const books: Book[] = shouldSeedBooks
+    ? base.books
+    : (rawBooks ?? []).map((b) => ({
+        id: makeId(b.id, 'book'),
+        title: str(b.title, '未命名书籍'),
+        author: str(b.author),
+        category: str(b.category, '其他'),
+        url: str(b.url),
+        source: str(b.source),
+        note: str(b.note),
+        verified: bool(b.verified),
+        ...(b.internal === true ? { internal: true } : {}),
+      }))
+
   const result: NexusData = {
     version: 1,
     profile,
@@ -603,6 +625,8 @@ const profile: UserProfile = {
     prompts,
     experiments,
     weeklyReviews,
+    books,
+    booksSeeded: shouldSeedBooks ? true : booksTouched,
     privacyVersion: num(d.privacyVersion, 0),
   }
 
@@ -632,6 +656,7 @@ function emptyCollections() {
     prompts: [] as PromptTemplate[],
     experiments: [] as Experiment[],
     weeklyReviews: [] as WeeklyReview[],
+    books: [] as Book[],
   }
 }
 
@@ -650,6 +675,7 @@ export const useDataStore = create<DataState>()(
           ...(key === 'aiModels' ? { aiModelsSeeded: true } : {}),
           ...(key === 'agents' ? { agentsSeeded: true } : {}),
           ...(key === 'prompts' ? { promptsSeeded: true } : {}),
+          ...(key === 'books' ? { booksSeeded: true } : {}),
         }) as Partial<DataState>),
 
       updateItem: (key, id, patch) =>
@@ -665,6 +691,7 @@ export const useDataStore = create<DataState>()(
             // 删除同样是"接管"：否则删光后刷新，示例数据又会自己长回来
             ...(key === 'agents' ? { agentsSeeded: true } : {}),
             ...(key === 'prompts' ? { promptsSeeded: true } : {}),
+            ...(key === 'books' ? { booksSeeded: true } : {}),
             // 删掉一篇归档日记，就记下这个日期，之后不再自动补回来
             ...(key === 'journals' && target?.source === 'archive' && target.date
               ? { archiveJournalSkipped: [...(s.archiveJournalSkipped || []), target.date] }
@@ -794,10 +821,13 @@ export const useDataStore = create<DataState>()(
           aiModels: s.aiModels,
           agents: s.agents,
           prompts: s.prompts,
+          // 书架是用户自建内容，清空个人数据时不抹掉
+          books: s.books,
           // 同时标记"已接管"：否则被清空的数据在下次刷新时会把示例重新种回来
           aiModelsSeeded: true,
           agentsSeeded: true,
           promptsSeeded: true,
+          booksSeeded: true,
         })),
     }),
     {

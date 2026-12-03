@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sparkles, Star, ChevronDown, ZoomIn, X, ScrollText } from 'lucide-react'
 import { Card, Badge, Tabs } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { gxgPages, gxgHrefKey, type GxgBlock, type GxgCard } from '@/lib/gxg'
 import Sanji from '@/pages/Sanji'
-import BookCollection from '@/pages/BookCollection'
+import { useAppStore } from '@/store/app'
 
 const RICH = '[&_strong]:font-semibold [&_strong]:text-fg [&_em]:not-italic [&_em]:text-accent'
 
@@ -259,8 +259,13 @@ export default function Guanxingge() {
   const [tab, setTab] = useState('index')
   const [zoom, setZoom] = useState<string | null>(null)
   const [palaceOpen, setPalaceOpen] = useState<Record<string, boolean>>({})
+  const gxgTabRequest = useAppStore((s) => s.gxgTabRequest)
+  const requestGxgTab = useAppStore((s) => s.requestGxgTab)
+  useEffect(() => {
+    if (gxgTabRequest) { setTab(gxgTabRequest); requestGxgTab(null) }
+  }, [gxgTabRequest, requestGxgTab])
   const page = gxgPages.find((p) => p.key === tab) ?? gxgPages[0]
-  const tabs = [...gxgPages.map((p) => ({ key: p.key, label: p.label })), { key: 'sanji', label: '倪师三纪' }, { key: 'books', label: '藏书阁' }]
+  const tabs = [...gxgPages.map((p) => ({ key: p.key, label: p.label })), { key: 'sanji', label: '倪师三纪' }]
 
   return (
     <div className="space-y-5">
@@ -284,7 +289,7 @@ export default function Guanxingge() {
         onChange={setTab}
       />
 
-      {tab === 'sanji' ? <Sanji /> : tab === 'books' ? <BookCollection onInternal={(t) => setTab(t)} /> : (
+      {tab === 'sanji' ? <Sanji /> : (
       <>
       <Card className="p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/10 pb-4">

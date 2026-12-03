@@ -1,6 +1,6 @@
 import { useMemo, useState, type ComponentType } from 'react'
 import {
-  Wrench, Search, ExternalLink, Folder, ScanText, Sparkles, Video,
+  Wrench, Search, ExternalLink, Folder, ScanText, Sparkles, Video, BookMarked,
   ArrowUpRight, Link2, RefreshCw,
 } from 'lucide-react'
 import { Card, PageHeader } from '@/components/ui/primitives'
@@ -49,6 +49,7 @@ const TOOLS: Tool[] = [
 /** 站内已有空间，做成紧凑入口，不重复左侧导航的视觉重量 */
 const ROOMS: { name: string; page: Page; icon: ComponentType<{ className?: string }> }[] = [
   { name: '玄学知识库', page: 'gxg', icon: Sparkles },
+  { name: '藏书阁', page: 'bookcase', icon: BookMarked },
   { name: '抖音注意力账本', page: 'douyin', icon: Video },
 ]
 
