@@ -119,6 +119,15 @@ export default function BookCollection() {
   const [deleting, setDeleting] = useState<Book | null>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [formError, setFormError] = useState('')
+  /** 分类改成点选后，用这个标记「正在手输新分类」，避免和已有 chip 抢选中态 */
+  const [customCategory, setCustomCategory] = useState(false)
+
+  /** 可选分类 = 5 个内置 + 书架上已经出现过的自建分类 */
+  const categoryChoices = useMemo(() => {
+    const set = new Set<string>(CATEGORY_PRESETS)
+    for (const b of books) set.add(bookCategory(b.category))
+    return Array.from(set).sort(compareCategory)
+  }, [books])
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>()
@@ -149,16 +158,19 @@ export default function BookCollection() {
 
   const openAdd = () => {
     setForm({ ...EMPTY_FORM, category: filter === '全部' ? CATEGORY_PRESETS[0] : filter })
+    setCustomCategory(false)
     setFormError('')
     setAdding(true)
   }
   const openEdit = (b: Book) => {
     setForm({ title: b.title, author: b.author, category: bookCategory(b.category), url: b.url, source: b.source, note: b.note })
+    setCustomCategory(false)
     setFormError('')
     setEditing(b)
   }
   const submit = () => {
     if (!form.title.trim()) { setFormError('请填写书名'); return }
+    if (customCategory && !form.category.trim()) { setFormError('请填写新的分类名，或从上面选一个'); return }
     const url = form.url.trim()
     const payload = {
       title: form.title.trim(),
@@ -192,23 +204,53 @@ export default function BookCollection() {
         <label className="text-[11px] text-muted">书名 *</label>
         <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="例如：悉达多" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="text-[11px] text-muted">作者</label>
-          <Input value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} placeholder="例如：赫尔曼·黑塞" />
+      <div>
+        <label className="text-[11px] text-muted">作者</label>
+        <Input value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} placeholder="例如：赫尔曼·黑塞" />
+      </div>
+      <div>
+        <label className="text-[11px] text-muted">分类</label>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {categoryChoices.map((c) => {
+            const active = !customCategory && form.category === c
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => { setCustomCategory(false); setForm({ ...form, category: c }) }}
+                className={cn(
+                  'focus-ring rounded-full px-2.5 py-1 text-[11px] transition-colors',
+                  active
+                    ? 'bg-accent/15 text-accent ring-1 ring-inset ring-accent/30'
+                    : 'bg-fg/[0.04] text-muted hover:bg-fg/[0.07] hover:text-fg',
+                )}
+              >
+                {c}
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            onClick={() => { setCustomCategory(true); setForm({ ...form, category: '' }) }}
+            className={cn(
+              'focus-ring inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] transition-colors',
+              customCategory
+                ? 'bg-accent/15 text-accent ring-1 ring-inset ring-accent/30'
+                : 'bg-fg/[0.04] text-muted hover:bg-fg/[0.07] hover:text-fg',
+            )}
+          >
+            <Plus className="h-3 w-3" /> 新分类
+          </button>
         </div>
-        <div>
-          <label className="text-[11px] text-muted">分类</label>
+        {customCategory && (
           <Input
+            autoFocus
             value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value })}
-            list="book-category-options"
-            placeholder="选择或输入新分类"
+            placeholder="输入分类名，例如：社科"
+            className="mt-2"
           />
-          <datalist id="book-category-options">
-            {CATEGORY_PRESETS.map((c) => <option key={c} value={c} />)}
-          </datalist>
-        </div>
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
