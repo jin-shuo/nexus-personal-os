@@ -12,7 +12,8 @@ import {
   Card, CardBody, Button, Input, Textarea, Select, Label, Progress, Badge,
   Empty, Tabs, DotBadge, IconButton, PageHeader,
 } from '@/components/ui/primitives'
-import { Dialog, ConfirmDialog } from '@/components/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
+import { Popconfirm } from '@/components/ui/popconfirm'
 import {
   cn, uid, todayStr, fmtDate, fmtDateShort, daysAgo, addDays, weekStartStr,
   priorityMeta, projectStatusMeta, isOverdue, clamp, lifeEventTypeMeta, catDot,
@@ -64,7 +65,6 @@ function TasksPanel() {
   const [filter, setFilter] = useState<TaskFilter>('today')
   const [editing, setEditing] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState<Task | null>(null)
 
   const today = todayStr()
   const filtered = useMemo(() => {
@@ -162,9 +162,17 @@ function TasksPanel() {
                   <button onClick={() => setEditing(t)} className="rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg" title="编辑">
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
-                  <button onClick={() => setConfirmDelete(t)} className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <Popconfirm
+                    message={`确定删除任务「${t.title}」吗？`}
+                    onConfirm={() => {
+                      useDataStore.getState().removeItem('tasks', t.id)
+                      toast('任务已删除', 'info')
+                    }}
+                  >
+                    <button className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </Popconfirm>
                 </div>
               </div>
             ))}
@@ -173,17 +181,6 @@ function TasksPanel() {
       )}
 
       {(editing || creating) && <TaskDialog task={editing} onClose={() => { setEditing(null); setCreating(false) }} />}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定删除任务「${confirmDelete?.title}」吗？`}
-        onConfirm={() => {
-          if (confirmDelete) {
-            useDataStore.getState().removeItem('tasks', confirmDelete.id)
-            toast('任务已删除', 'info')
-          }
-        }}
-      />
     </div>
   )
 }
@@ -264,7 +261,6 @@ function GoalsPanel() {
   const goals = useDataStore((s) => s.goals)
   const [creating, setCreating] = useState(false)
   const [detail, setDetail] = useState<Goal | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<Goal | null>(null)
 
   return (
     <div className="space-y-5">
@@ -312,20 +308,15 @@ function GoalsPanel() {
           goal={detail}
           mode={detail ? 'detail' : 'create'}
           onClose={() => { setCreating(false); setDetail(null) }}
-          onDelete={() => { setConfirmDelete(detail); setDetail(null) }}
+          onDelete={() => {
+            if (detail) {
+              useDataStore.getState().removeItem('goals', detail.id)
+              toast('目标已删除', 'info')
+            }
+            setDetail(null)
+          }}
         />
       )}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定删除目标「${confirmDelete?.title}」及其里程碑吗？`}
-        onConfirm={() => {
-          if (confirmDelete) {
-            useDataStore.getState().removeItem('goals', confirmDelete.id)
-            toast('目标已删除', 'info')
-          }
-        }}
-      />
     </div>
   )
 }
@@ -379,7 +370,12 @@ function GoalDialog({
       footer={
         mode === 'detail' ? (
           <>
-            <Button variant="danger" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" />删除</Button>
+            <Popconfirm
+              message={`确定删除目标「${live?.title ?? ''}」及其里程碑吗？`}
+              onConfirm={() => onDelete?.()}
+            >
+              <Button variant="danger"><Trash2 className="h-3.5 w-3.5" />删除</Button>
+            </Popconfirm>
             <div className="flex-1" />
           </>
         ) : (
@@ -468,7 +464,6 @@ function ProjectsPanel() {
   const updateItem = useDataStore((s) => s.updateItem)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Project | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
 
   // 原来在 STATUS_ORDER.map 里每次渲染都对 projects 做 3 次 filter+sort
   const columns = useMemo(
@@ -549,17 +544,6 @@ function ProjectsPanel() {
       </div>
 
       {(creating || editing) && <ProjectDialog project={editing} onClose={() => { setCreating(false); setEditing(null) }} />}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定删除项目「${confirmDelete?.title}」吗？`}
-        onConfirm={() => {
-          if (confirmDelete) {
-            useDataStore.getState().removeItem('projects', confirmDelete.id)
-            toast('项目已删除', 'info')
-          }
-        }}
-      />
     </div>
   )
 }
@@ -594,13 +578,18 @@ function ProjectDialog({ project, onClose }: { project: Project | null; onClose:
       footer={
         <>
           {project && (
-            <Button variant="danger" onClick={() => {
-              useDataStore.getState().removeItem('projects', project.id)
-              toast('项目已删除', 'info')
-              onClose()
-            }}>
-              <Trash2 className="h-3.5 w-3.5" />删除
-            </Button>
+            <Popconfirm
+              message={`确定删除项目「${project.title}」吗？`}
+              onConfirm={() => {
+                useDataStore.getState().removeItem('projects', project.id)
+                toast('项目已删除', 'info')
+                onClose()
+              }}
+            >
+              <Button variant="danger">
+                <Trash2 className="h-3.5 w-3.5" />删除
+              </Button>
+            </Popconfirm>
           )}
           <div className="flex-1" />
           <Button variant="secondary" onClick={onClose}>取消</Button>

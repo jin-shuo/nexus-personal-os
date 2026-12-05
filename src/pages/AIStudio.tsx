@@ -10,7 +10,8 @@ import type { PromptTemplate, Experiment, ExperimentStatus, AIModel, AIModelStat
 import {
   Card, CardBody, Button, Input, Textarea, Select, Label, Badge, Empty, Tabs, PageHeader,
 } from '@/components/ui/primitives'
-import { Dialog, ConfirmDialog } from '@/components/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
+import { Popconfirm } from '@/components/ui/popconfirm'
 import {
   cn, uid, todayStr, fmtDate, relativeTime,
   experimentStatusMeta, aiModelStatusMeta, aiModelStatusOrder,
@@ -67,7 +68,6 @@ function ModelsPanel() {
   const [query, setQuery] = useState('')
   const [viewing, setViewing] = useState<AIModel | null>(null)
   const [creating, setCreating] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState<AIModel | null>(null)
 
   const q = query.trim().toLowerCase()
 
@@ -162,23 +162,13 @@ function ModelsPanel() {
           model={viewing}
           onClose={() => setViewing(null)}
           onDelete={() => {
-            setConfirmDelete(viewing)
+            removeModel(viewing.id)
+            toast('已删除这条履历', 'info')
             setViewing(null)
           }}
         />
       )}
       {creating && <ModelDialog model={null} onClose={() => setCreating(false)} />}
-
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定从履历中删除「${confirmDelete?.name ?? ''}」吗？用法、流程与踩坑记录会一起删除。`}
-        onConfirm={() => {
-          if (!confirmDelete) return
-          removeModel(confirmDelete.id)
-          toast('已删除这条履历', 'info')
-        }}
-      />
     </div>
   )
 }
@@ -301,10 +291,15 @@ function ModelDialog({
       footer={
         mode === 'view' ? (
           <>
-            <Button variant="danger" onClick={onDelete}>
-              <Trash2 className="h-3.5 w-3.5" />
-              删除
-            </Button>
+            <Popconfirm
+              message={`确定从履历中删除「${live?.name ?? ''}」吗？用法、流程与踩坑记录会一起删除。`}
+              onConfirm={() => onDelete?.()}
+            >
+              <Button variant="danger">
+                <Trash2 className="h-3.5 w-3.5" />
+                删除
+              </Button>
+            </Popconfirm>
             <div className="flex-1" />
             <Button variant="secondary" onClick={() => setMode('edit')}>
               <Pencil className="h-3.5 w-3.5" />
@@ -544,7 +539,6 @@ function AgentsPanel() {
   const restoreExampleAgents = useDataStore((s) => s.restoreExampleAgents)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<AgentWorkflow | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<AgentWorkflow | null>(null)
 
   return (
     <div className="space-y-5">
@@ -586,7 +580,10 @@ function AgentsPanel() {
               key={a.id}
               agent={a}
               onEdit={() => setEditing(a)}
-              onDelete={() => setConfirmDelete(a)}
+              onDelete={() => {
+                removeItem('agents', a.id)
+                toast('工作流已删除', 'info')
+              }}
             />
           ))}
         </div>
@@ -595,17 +592,6 @@ function AgentsPanel() {
       {(creating || editing) && (
         <AgentDialog agent={editing} onClose={() => { setCreating(false); setEditing(null) }} />
       )}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定删除工作流「${confirmDelete?.name}」吗？`}
-        onConfirm={() => {
-          if (confirmDelete) {
-            removeItem('agents', confirmDelete.id)
-            toast('工作流已删除', 'info')
-          }
-        }}
-      />
     </div>
   )
 }
@@ -724,9 +710,14 @@ function AgentCard({
             <button onClick={onEdit} className="rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg" title="编辑">
               <Pencil className="h-3.5 w-3.5" />
             </button>
-            <button onClick={onDelete} className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            <Popconfirm
+              message={`确定删除工作流「${agent.name}」吗？`}
+              onConfirm={onDelete}
+            >
+              <button className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </Popconfirm>
           </div>
         </div>
       </CardBody>
@@ -832,7 +823,6 @@ function PromptsPanel() {
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<PromptTemplate | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<PromptTemplate | null>(null)
 
   const filtered = [...prompts]
     .filter((p) => !query.trim() || p.title.toLowerCase().includes(query.toLowerCase()) || p.content.toLowerCase().includes(query.toLowerCase()) || p.tags.some((t) => t.toLowerCase().includes(query.toLowerCase())))
@@ -906,9 +896,17 @@ function PromptsPanel() {
                     <button onClick={() => setEditing(p)} className="rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg" title="编辑">
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
-                    <button onClick={() => setConfirmDelete(p)} className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <Popconfirm
+                      message={`确定删除 Prompt「${p.title}」吗？`}
+                      onConfirm={() => {
+                        removeItem('prompts', p.id)
+                        toast('Prompt 已删除', 'info')
+                      }}
+                    >
+                      <button className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </Popconfirm>
                   </div>
                 </div>
                 <pre className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-fg/5 p-3.5 font-mono text-[11px] leading-5 text-fg/80">{p.content}</pre>
@@ -927,17 +925,6 @@ function PromptsPanel() {
       {(creating || editing) && (
         <PromptDialog prompt={editing} onClose={() => { setCreating(false); setEditing(null) }} />
       )}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定删除 Prompt「${confirmDelete?.title}」吗？`}
-        onConfirm={() => {
-          if (confirmDelete) {
-            removeItem('prompts', confirmDelete.id)
-            toast('Prompt 已删除', 'info')
-          }
-        }}
-      />
     </div>
   )
 }
@@ -1016,7 +1003,6 @@ function ExperimentsPanel() {
   const removeItem = useDataStore((s) => s.removeItem)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Experiment | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<Experiment | null>(null)
 
   const sorted = [...experiments].sort((a, b) => b.date.localeCompare(a.date))
 
@@ -1064,9 +1050,17 @@ function ExperimentsPanel() {
                     <button onClick={() => setEditing(e)} className="rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg" title="编辑">
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
-                    <button onClick={() => setConfirmDelete(e)} className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <Popconfirm
+                      message={`确定删除实验「${e.title}」吗？`}
+                      onConfirm={() => {
+                        removeItem('experiments', e.id)
+                        toast('实验记录已删除', 'info')
+                      }}
+                    >
+                      <button className="rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger" title="删除">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </Popconfirm>
                   </div>
                 </div>
               </CardBody>
@@ -1078,17 +1072,6 @@ function ExperimentsPanel() {
       {(creating || editing) && (
         <ExperimentDialog experiment={editing} onClose={() => { setCreating(false); setEditing(null) }} />
       )}
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        message={`确定删除实验「${confirmDelete?.title}」吗？`}
-        onConfirm={() => {
-          if (confirmDelete) {
-            removeItem('experiments', confirmDelete.id)
-            toast('实验记录已删除', 'info')
-          }
-        }}
-      />
     </div>
   )
 }

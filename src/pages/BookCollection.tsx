@@ -7,7 +7,8 @@ import { useDataStore } from '@/store/data'
 import { useAppStore } from '@/store/app'
 import { toast } from '@/store/toast'
 import { Card, CardBody, Button, Input, Textarea, PageHeader, Empty } from '@/components/ui/primitives'
-import { Dialog, ConfirmDialog } from '@/components/ui/dialog'
+import { Dialog } from '@/components/ui/dialog'
+import { Popconfirm } from '@/components/ui/popconfirm'
 import { cn, uid } from '@/lib/utils'
 import { BOOK_CATEGORIES, bookCategory, compareCategory } from '@/lib/bookCategory'
 import type { Book } from '@/types'
@@ -53,13 +54,17 @@ function BookCard({
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
-        <button
-          onClick={() => onDelete(book)}
-          className="focus-ring rounded-md p-1 text-muted/60 transition-colors hover:bg-danger/10 hover:text-danger"
-          title="删除书籍"
+        <Popconfirm
+          message={`确定从书架移除《${book.title}》？只影响本机藏书阁。`}
+          onConfirm={() => onDelete(book)}
         >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+          <button
+            className="focus-ring rounded-md p-1 text-muted/60 transition-colors hover:bg-danger/10 hover:text-danger"
+            title="移除书籍"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </Popconfirm>
       </div>
 
       <p className="line-clamp-2 pr-12 text-[13.5px] font-medium leading-snug tracking-tight">{book.title}</p>
@@ -130,7 +135,6 @@ export default function BookCollection() {
   const [filter, setFilter] = useState<string>('全部')
   const [editing, setEditing] = useState<Book | null>(null)
   const [adding, setAdding] = useState(false)
-  const [deleting, setDeleting] = useState<Book | null>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [formError, setFormError] = useState('')
   /** 分类改成点选后，用这个标记「正在手输新分类」，避免和已有 chip 抢选中态 */
@@ -215,13 +219,6 @@ export default function BookCollection() {
       setAdding(false)
     }
   }
-  const confirmDelete = () => {
-    if (!deleting) return
-    removeItem('books', deleting.id)
-    toast(`已移除《${deleting.title}》`)
-    setDeleting(null)
-  }
-
   const formFields = (
     <div className="space-y-3.5">
       <div>
@@ -359,7 +356,10 @@ export default function BookCollection() {
                     key={b.id}
                     book={b}
                     onEdit={openEdit}
-                    onDelete={setDeleting}
+                    onDelete={(b) => {
+                      removeItem('books', b.id)
+                      toast(`已移除《${b.title}》`)
+                    }}
                     onInternal={() => { requestGxgTab('sanji'); setPage('gxg') }}
                   />
                 ))}
@@ -383,14 +383,6 @@ export default function BookCollection() {
       >
         {formFields}
       </Dialog>
-
-      <ConfirmDialog
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        onConfirm={confirmDelete}
-        title="移除书籍"
-        message={deleting ? `确定从书架移除《${deleting.title}》？此操作只影响本机藏书阁。` : ''}
-      />
     </div>
   )
 }
