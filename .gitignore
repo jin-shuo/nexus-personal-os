@@ -3,6 +3,10 @@ node_modules/
 dist/
 *.local
 
+# 损坏仓库的本地备份（2026-12-12 对象库损坏时留的现场，不进仓库）
+.git.broken-*/
+.git.dead-*/
+
 # 编辑器 / 系统
 .vscode/
 .idea/
@@ -19,6 +23,7 @@ src/data/diary/
 # 抖音注意力账本（由 scripts/sync-douyin.mjs 从本地账本目录同步）
 src/data/douyin/days.json
 src/data/douyin/items/
+src/data/douyin/deep.json
 public/douyin/
 
 # 脱敏词典：含真实姓名，只能用本地的 privacy-rules.json，

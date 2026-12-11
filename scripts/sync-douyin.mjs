@@ -25,6 +25,14 @@ export const DOUYIN_SRC = process.env.DOUYIN_DAILY_SRC ||
 
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
+/**
+ * 与 douyin_keeper/config.py 的 DEEP_SEC 保持一致（20 秒）。
+ * 「深看」在账本里就是停留 ≥ 20 秒，这里沿用同一口径，不另造阈值。
+ */
+const DEEP_SEC = 20
+/** 深度吸收索引只留最近这些天，避免文件随年份无限膨胀 */
+const DEEP_KEEP_DAYS = 180
+
 function fmtMinutes(m) {
   const v = Math.round(Number(m) || 0)
   if (v < 60) return `${v} 分钟`
@@ -115,6 +123,8 @@ export function syncDouyin({
   const days = []
   /** 按天拆分的视频明细，写入 public/douyin/ 由页面懒加载，不进主 bundle */
   const itemsByDate = new Map()
+  /** 「深度吸收」索引：吸收类且停留达阈值，跨天汇总后单独成文件，供页面内嵌模块使用 */
+  const deepItems = []
   for (const name of files) {
     let data
     try {
@@ -135,6 +145,14 @@ export function syncDouyin({
     const diag = m.diagnosis || {}
 
     const items = buildItems(data.items)
+
+    // 图文（is_note）没有片长，buildItems 里 duration 会是 0。
+    // 这里按 url 回查原始标记，供「深度吸收」模块区分「视频看完比例」和「图文阅读」。
+    const noteByUrl = new Map()
+    for (const raw of (Array.isArray(data.items) ? data.items : [])) {
+      const u = String(raw?.url || '')
+      if (u) noteByUrl.set(u, !!raw?.is_note)
+    }
 
     const day = {
       date,
@@ -172,6 +190,24 @@ export function syncDouyin({
       scrubbed.hasItems = true
       scrubbed.itemCount = items.length
     }
+
+    // 「深度吸收」= 吸收类 + 停留达 DEEP_SEC。与 daily.py 的深看口径同源，
+    // 不把「吸收」标签本身当深度（那会把 2400 多条都算进来）。
+    for (const it of items) {
+      if (it.tier !== '吸收' || it.dwell == null || it.dwell < DEEP_SEC) continue
+      deepItems.push({
+        date,
+        watchedAt: it.watchedAt,
+        title: it.title,
+        author: it.author,
+        url: it.url,
+        category: it.category,
+        dwell: it.dwell,
+        duration: it.duration,
+        isNote: noteByUrl.get(it.url) || false,
+      })
+    }
+
     days.push(scrubbed)
   }
 
@@ -214,18 +250,36 @@ export function syncDouyin({
     stats.added = 1
   }
 
+  // 深度吸收索引：跨天汇总成一份小文件（无缩进，控制体积），
+  // 页面用动态 import 单独取，不进主 bundle、也不加载全部按天明细。
+  deepItems.sort((a, b) => b.date.localeCompare(a.date) || b.dwell - a.dwell)
+  let keptDeep = deepItems
+  if (deepItems.length) {
+    const latest = new Date(`${deepItems[0].date}T00:00:00`)
+    latest.setDate(latest.getDate() - DEEP_KEEP_DAYS)
+    const cut = latest.toISOString().slice(0, 10)
+    keptDeep = deepItems.filter((x) => x.date >= cut)
+  }
+  const deepFile = path.join(path.dirname(dst), 'deep.json')
+  const deepOut = JSON.stringify(keptDeep)
+  if (!fs.existsSync(deepFile) || fs.readFileSync(deepFile, 'utf8') !== deepOut) {
+    fs.writeFileSync(deepFile, deepOut, 'utf8')
+    stats.updated = 1
+  }
+
   stats.days = days.length
+  stats.deep = keptDeep.length
   stats.total = files.length
   stats.itemDays = itemsByDate.size
   stats.latest = days.at(-1)?.date || ''
   stats.changed = !!(stats.added || stats.updated)
   return stats
 }
-
 function report(s) {
   if (s.skipped) return
   const itemDays = s.itemDays ? `，含视频明细 ${s.itemDays} 天` : ''
-  console.log(`抖音同步完成：源 ${s.total} 份，有效 ${s.days} 天${itemDays}，${s.added ? '新建' : s.updated ? '已更新' : '无变化'}，最新 ${s.latest || '无'}`)
+  const deep = s.deep ? `，深度吸收 ${s.deep} 条` : ''
+  console.log(`抖音同步完成：源 ${s.total} 份，有效 ${s.days} 天${itemDays}${deep}，${s.added ? '新建' : s.updated ? '已更新' : '无变化'}，最新 ${s.latest || '无'}`)
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

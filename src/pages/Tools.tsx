@@ -1,7 +1,7 @@
 import { useMemo, useState, type ComponentType } from 'react'
 import {
   Wrench, Search, ExternalLink, Folder, ScanText, Sparkles, Video, BookMarked,
-  ArrowUpRight, Link2, RefreshCw,
+  ArrowUpRight, Link2, RefreshCw, ListChecks, PlayCircle, Activity,
 } from 'lucide-react'
 import { Card, PageHeader } from '@/components/ui/primitives'
 import { useAppStore, type Page } from '@/store/app'
@@ -43,6 +43,30 @@ const TOOLS: Tool[] = [
     tags: ['OCR', '中文讲义', '本地识别'],
     icon: ScanText,
     internal: true,
+  },
+  {
+    name: 'zhihuishu-autofill',
+    tagline: '智慧树答题自动化',
+    desc: '在线测试的纯 UI 坐标点击方案：不碰 DevTools，靠滚动钉位与选项文字匹配逐题落子，做完自动保存提交并归档。Windows + Python 标准库，零第三方依赖。',
+    href: 'https://github.com/jin-shuo/zhihuishu-autofill',
+    tags: ['Skill', 'RPA', '智慧树', 'Python'],
+    icon: ListChecks,
+  },
+  {
+    name: 'zhihuishu-keeper',
+    tagline: '网课自动续播守护',
+    desc: '视频暂停自动续、弹题自动作答并关掉、一节播完自动切下一节。全程不抢鼠标，你随时能接管或叫停。Windows + Pillow + ctypes。',
+    href: 'https://github.com/jin-shuo/zhihuishu-keeper',
+    tags: ['Skill', '自动化', '网课', 'Windows'],
+    icon: PlayCircle,
+  },
+  {
+    name: 'attention-ledger',
+    tagline: '屏幕时间核算成账',
+    desc: '用相邻记录的时间戳反推真实停留，按性质分七层、四维加权评分，给一句诚实诊断。零依赖 Python 引擎 + 单文件看板，每笔数都能复核。',
+    href: 'https://github.com/jin-shuo/attention-ledger',
+    tags: ['Skill', '注意力', 'Python', '看板'],
+    icon: Activity,
   },
 ]
 

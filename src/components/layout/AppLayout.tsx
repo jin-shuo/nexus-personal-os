@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Bot, Video, Sparkles, BookMarked,
   Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
-  ClipboardList, AlertCircle, ChevronRight,
+  ClipboardList, AlertCircle, ChevronRight, Wrench,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
@@ -27,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
   { key: 'bookcase', label: '藏书阁', en: 'Bookcase', icon: <BookMarked className="h-[18px] w-[18px]" /> },
+  { key: 'tools', label: '工具箱', en: 'Tools', icon: <Wrench className="h-[18px] w-[18px]" /> },
 ]
 
 const BOTTOM_ITEMS: NavItem[] = [

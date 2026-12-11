@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react'
 import {
   Video, Search, Sparkles, ChevronDown, Clock3, ListFilter, Zap, Layers,
-  ThumbsUp, MessageSquare, Star, Share2, ExternalLink, Film, Timer,
+  ThumbsUp, MessageSquare, Star, Share2, ExternalLink, Film, Timer, Gauge,
 } from 'lucide-react'
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -20,8 +20,12 @@ const TIER_COLOR: Record<string, string> = {
 
 function fmtClock(sec: number | null): string {
   if (sec == null) return '—'
-  if (sec < 60) return `${sec}s`
-  return `${Math.floor(sec / 60)}m${sec % 60 ? `${sec % 60}s` : ''}`
+  // 停留是从相邻两条观看时刻推导的，天然带小数；先取整再拆分钟，避免出现 2m16.900000000000006s
+  const s = Math.round(sec)
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return r ? `${m}m${r}s` : `${m}m`
 }
 
 function ItemRow({ item, insight }: { item: DouyinItem; insight?: VideoInsight }) {
@@ -142,6 +146,169 @@ function HeatStrip({ heat }: { heat: number[] }) {
         <span>00:00</span><span>12:00</span><span>23:30</span>
       </div>
     </div>
+  )
+}
+
+/** 「深度吸收」索引条目：由 scripts/sync-douyin.mjs 产出，只含吸收类且停留达 20 秒的视频 */
+interface DeepItem {
+  date: string
+  watchedAt: string
+  title: string
+  author: string
+  url: string
+  category: string
+  dwell: number
+  duration: number
+  /** 图文没有片长，停留即阅读时长；不能拿它算「看完比例」 */
+  isNote?: boolean
+}
+
+const DEEP_PREVIEW = 8
+
+function DeepRow({ item, first }: { item: DeepItem; first: boolean }) {
+  /** dwell 到片长的比例，一眼看出「是看完了还是只蹭了几眼」；超过片长按 100% 封顶 */
+  const hasDur = !item.isNote && item.duration > 0
+  const pct = hasDur ? Math.min(100, Math.round((item.dwell / item.duration) * 100)) : 0
+  return (
+    <div className={cn('group flex gap-2.5 px-2 py-2.5 transition-colors hover:bg-fg/[0.035]', !first && 'border-t border-line/[0.07]')}>
+      <div className="flex w-11 shrink-0 flex-col items-center pt-0.5">
+        <span className="font-mono text-[10px] tabular-nums text-muted/70">{item.date.slice(5)}</span>
+        <span className="mt-0.5 font-mono text-[9px] tabular-nums text-muted/45">{item.watchedAt}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noreferrer"
+          className="focus-ring line-clamp-2 text-[12px] leading-5 text-fg/90 hover:text-accent"
+          title={`${item.title}\n点击打开原视频`}
+        >
+          {item.title}
+        </a>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted/80">
+          <span className="font-medium text-fg/70">{item.author}</span>
+          {item.category && <span className="rounded-full bg-fg/[0.05] px-1.5 py-px">{item.category}</span>}
+          {item.isNote && <span className="rounded-full bg-fg/[0.05] px-1.5 py-px text-muted/70">图文</span>}
+          <span className="inline-flex items-center gap-0.5"><Timer className="h-2.5 w-2.5" />停留 {fmtClock(item.dwell)}</span>
+          {hasDur && <span className="inline-flex items-center gap-0.5"><Film className="h-2.5 w-2.5" />片长 {fmtClock(item.duration)}</span>}
+        </div>
+        <div className="mt-1.5 flex h-3 items-center gap-2">
+          {hasDur ? (
+            <>
+              <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-fg/[0.06]">
+                <div className="h-full rounded-full bg-accent/60" style={{ width: `${Math.max(2, pct)}%` }} />
+              </div>
+              <span className="w-16 shrink-0 text-right text-[9px] tabular-nums text-muted/60">看完 {pct}%</span>
+            </>
+          ) : (
+            <>
+              <span className="h-px min-w-0 flex-1 bg-line/15" />
+              <span className="w-16 shrink-0 text-right text-[9px] text-muted/45">{item.isNote ? '图文阅读' : '片长未知'}</span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 深度吸收：跨天把「吸收类 + 停留达阈值」的视频单独抽出来内嵌在页面里。
+ * 索引是单独文件，用动态 import 取（独立 chunk），不拖首屏、也不加载全部按天明细。
+ */
+function DeepAbsorb() {
+  const [items, setItems] = useState<DeepItem[] | null>(null)
+  const [cat, setCat] = useState('全部')
+  const [showAll, setShowAll] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    import('../data/douyin/deep.json')
+      .then((m) => { if (alive) setItems(Array.isArray(m.default) ? (m.default as DeepItem[]) : []) })
+      .catch(() => { if (alive) { setFailed(true); setItems([]) } })
+    return () => { alive = false }
+  }, [])
+
+  const cats = useMemo(() => {
+    if (!items) return [] as [string, number][]
+    const map = new Map<string, number>()
+    for (const it of items) {
+      if (!it.category) continue
+      map.set(it.category, (map.get(it.category) || 0) + 1)
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1])
+  }, [items])
+
+  const list = useMemo(
+    () => (!items ? [] : cat === '全部' ? items : items.filter((it) => it.category === cat)),
+    [items, cat],
+  )
+  const dayCount = useMemo(() => new Set((items || []).map((it) => it.date)).size, [items])
+  const avg = items && items.length ? Math.round(items.reduce((s, x) => s + x.dwell, 0) / items.length) : 0
+  const shown = showAll ? list : list.slice(0, DEEP_PREVIEW)
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-line/10 px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              <Gauge className="h-4 w-4 text-accent" /> 深度吸收
+            </p>
+            <p className="mt-1 text-[11px] leading-5 text-muted/80">
+              {items === null
+                ? '正在读取…'
+                : `吸收类且停留 ≥ 20 秒，共 ${items.length} 条${dayCount ? `，来自 ${dayCount} 天` : ''}`}
+            </p>
+          </div>
+          {!!avg && (
+            <span className="rounded-full bg-accent/10 px-2.5 py-1 text-[10px] text-accent">平均停留 {avg} 秒</span>
+          )}
+        </div>
+        {cats.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {[{ name: '全部', n: (items || []).length }, ...cats.map(([name, n]) => ({ name, n }))].map((c) => (
+              <button
+                key={c.name}
+                onClick={() => { setCat(c.name); setShowAll(false) }}
+                className={cn(
+                  'focus-ring rounded-full px-2.5 py-1 text-[10px] transition-colors',
+                  cat === c.name
+                    ? 'bg-accent/15 text-accent ring-1 ring-inset ring-accent/25'
+                    : 'bg-fg/[0.04] text-muted hover:bg-fg/[0.07] hover:text-fg',
+                )}
+              >
+                {c.name} <span className="tabular-nums opacity-60">{c.n}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {failed ? (
+        <p className="px-4 py-8 text-center text-[11px] text-muted">深度吸收索引还没生成，下次同步后再来</p>
+      ) : items === null ? (
+        <p className="px-4 py-8 text-center text-[11px] text-muted">正在加载…</p>
+      ) : list.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[11px] text-muted">这一类还没有深度吸收的内容</p>
+      ) : (
+        <>
+          <div className={cn('px-2 sm:px-3', showAll && 'max-h-[520px] overflow-y-auto')}>
+            {shown.map((it, i) => <DeepRow key={`${it.url}-${i}`} item={it} first={i === 0} />)}
+          </div>
+          {list.length > DEEP_PREVIEW && (
+            <button
+              onClick={() => setShowAll((v) => !v)}
+              className="focus-ring flex w-full items-center justify-center gap-1 border-t border-line/10 py-2 text-[11px] text-muted transition-colors hover:bg-fg/[0.03] hover:text-fg"
+            >
+              {showAll ? '收起' : `展开全部 ${list.length} 条`}
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showAll && 'rotate-180')} />
+            </button>
+          )}
+        </>
+      )}
+    </Card>
   )
 }
 
@@ -412,6 +579,8 @@ export default function DouyinTimeline() {
               <div><p className="text-[11px] text-muted">最近记录</p><p className="text-lg font-semibold tabular-nums">{totals.latest.slice(5) || '—'}</p></div>
             </Card>
           </div>
+
+          <DeepAbsorb />
 
           {chartData.length >= 2 && (
             <Card className="p-4 sm:p-5">
