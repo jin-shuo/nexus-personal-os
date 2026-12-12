@@ -13,6 +13,7 @@ import { createSeedBooks, SEED_PATCHES, CURRENT_SEED_PATCH } from '@/data/book-s
 import aiTerms from '@/data/ai-terms.json'
 import { uid } from '@/lib/utils'
 import { PRIVACY_VERSION, scrubAll } from '@/lib/privacy'
+import { COLLECTION_KEYS, checkBackupObject } from '@/lib/backup'
 import { createDebouncedStorage } from './debouncedStorage'
 
 const AI_TERMS_VERSION = 1
@@ -50,11 +51,8 @@ type Collections =
   | 'tasks' | 'projects' | 'goals' | 'prompts'
   | 'experiments' | 'weeklyReviews' | 'aiModels' | 'agents' | 'books'
 
-const REQUIRED_ARRAYS: Collections[] = [
-  'thoughts', 'journals', 'moods', 'lifeEvents', 'courses', 'learningRecords',
-  'mistakes', 'tasks', 'projects', 'goals', 'aiModels', 'agents', 'prompts',
-  'experiments', 'weeklyReviews', 'books',
-]
+/** 集合字段清单与备份/导入校验共用一份（见 lib/backup），避免两处漂移 */
+const REQUIRED_ARRAYS: Collections[] = [...COLLECTION_KEYS]
 
 export interface DataState extends NexusData {
   setProfile: (p: Partial<UserProfile>) => void
@@ -83,22 +81,12 @@ export interface DataState extends NexusData {
   clearAll: () => void
 }
 
-/** 校验导入数据的结构 */
+/** 校验导入数据的结构（规则见 lib/backup 的 checkBackupObject，与之共用） */
 export function validateData(raw: unknown): string | null {
-  if (typeof raw !== 'object' || raw === null) return '文件内容不是有效的 JSON 对象'
-  const d = raw as Record<string, unknown>
-  if (d.version !== 1) return '数据版本不兼容（期望 version = 1）'
-  if (typeof d.profile !== 'object' || d.profile === null) return '缺少 profile 字段'
-  if (typeof d.settings !== 'object' || d.settings === null) return '缺少 settings 字段'
-  for (const key of REQUIRED_ARRAYS) {
-    if (!Array.isArray(d[key])) return `缺少或非法的集合字段：${key}`
-    for (const item of d[key] as unknown[]) {
-      if (typeof item !== 'object' || item === null || !('id' in item)) {
-        return `${key} 中存在缺少 id 的条目`
-      }
-    }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return '文件内容不是有效的 JSON 对象'
   }
-  return null
+  return checkBackupObject(raw as Record<string, unknown>).error
 }
 
 /* ============================================================
@@ -642,6 +630,9 @@ const profile: UserProfile = {
     booksSeeded: shouldSeedBooks ? true : booksTouched,
     booksSeedPatch: CURRENT_SEED_PATCH,
     privacyVersion: num(d.privacyVersion, 0),
+    // 术语注入标记跟着一起走，否则每次导入旧备份都会把术语表重新灌进空课程。
+    // 从 store 备份来的数据带这个字段；没有（老备份）就沿用当前值。
+    aiTermsVersion: num(d.aiTermsVersion, base.aiTermsVersion ?? 0),
   }
 
   /* ---- 隐私清洗 ----

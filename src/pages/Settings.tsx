@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react'
 import {
   User, Palette, Target, Database, FileDown, FileUp, RotateCcw,
-  Trash2, Sun, Moon, Info, Keyboard,
+  Trash2, Sun, Moon, Info, Keyboard, Undo2,
 } from 'lucide-react'
 import { useAppStore } from '@/store/app'
-import { useDataStore, validateData } from '@/store/data'
+import { useDataStore } from '@/store/data'
 import { toast } from '@/store/toast'
+import {
+  buildBackup, parseBackup, fileStamp, sumCounts,
+  savePreImport, readPreImport, clearPreImport, type PreImportStash,
+} from '@/lib/backup'
 import {
   Card, CardBody, Button, Input, Label, Select, PageHeader,
 } from '@/components/ui/primitives'
@@ -213,6 +217,13 @@ function LearningSection() {
 
 /* ---------------- 数据管理 ---------------- */
 
+/** 备份时间戳：本地时间、短格式，够看清"什么时候导的"就行 */
+const fmtStamp = (iso: string) => {
+  const d = new Date(iso)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 function DataSection() {
   const importData = useDataStore((s) => s.importData)
   const resetDemo = useDataStore((s) => s.resetDemo)
@@ -220,49 +231,66 @@ function DataSection() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
+  /** 导入前留档：从 localStorage 读，导入成功后刷新，回滚后清空 */
+  const [stash, setStash] = useState<PreImportStash | null>(() => readPreImport())
+
+  /** 当前数据整份快照——只剔除函数，以后加集合自动带上，不用再回来改清单 */
+  const snapshot = () => buildBackup(useDataStore.getState() as unknown as Record<string, unknown>)
+
+  /** 用一份备份覆盖当前数据；撤销与回滚都走这里，两条路逻辑一致 */
+  const applyBackup = (text: string): boolean => {
+    const parsed = parseBackup(text)
+    if (!parsed.ok) { toast(`导入失败：${parsed.error}`, 'error'); return false }
+    const err = importData(parsed.data)
+    if (err) { toast(`导入失败：${err}`, 'error'); return false }
+    return true
+  }
+
+  const rollback = (source: PreImportStash | null) => {
+    if (!source) { toast('没有可回滚的备份', 'error'); return }
+    if (!applyBackup(source.json)) return
+    clearPreImport()
+    setStash(null)
+    toast('已恢复到导入前的数据')
+  }
 
   const exportData = () => {
-    const s = useDataStore.getState()
-    const data = {
-      version: s.version, profile: s.profile, settings: s.settings,
-      thoughts: s.thoughts, journals: s.journals, moods: s.moods, lifeEvents: s.lifeEvents,
-      courses: s.courses, learningRecords: s.learningRecords, mistakes: s.mistakes,
-      tasks: s.tasks, projects: s.projects, goals: s.goals,
-      aiModels: s.aiModels, aiModelsSeeded: s.aiModelsSeeded,
-      agents: s.agents, agentsSeeded: s.agentsSeeded,
-      prompts: s.prompts, promptsSeeded: s.promptsSeeded,
-      experiments: s.experiments, weeklyReviews: s.weeklyReviews,
-    }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const { json, meta } = snapshot()
+    const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `nexus-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `nexus-backup-${fileStamp()}.json`
     a.click()
-    URL.revokeObjectURL(url)
-    toast('数据已导出')
+    // 立刻 revoke 会让部分浏览器把下载截成 0 字节，等一拍再释放
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast(`已导出 ${sumCounts(meta.counts)} 条记录（含 ${meta.counts.books ?? 0} 本书）`)
   }
 
   const onImportFile = (file: File) => {
+    if (file.size > 20 * 1024 * 1024) {
+      toast('文件超过 20MB，可能不是备份文件', 'error')
+      return
+    }
     const reader = new FileReader()
     reader.onload = () => {
-      try {
-        const raw = JSON.parse(String(reader.result))
-        // 双重校验：导出器 + 结构校验
-        const err = validateData(raw)
-        if (err) {
-          toast(`导入失败：${err}`, 'error')
-          return
-        }
-        const err2 = importData(raw)
-        if (err2) {
-          toast(`导入失败：${err2}`, 'error')
-          return
-        }
-        toast('数据已导入')
-      } catch {
-        toast('导入失败：文件不是有效的 JSON', 'error')
-      }
+      const text = String(reader.result)
+      // 先解析：解析不过就不该碰任何数据，也不该留档
+      const parsed = parseBackup(text)
+      if (!parsed.ok) { toast(`导入失败：${parsed.error}`, 'error'); return }
+
+      const { json } = snapshot()
+      const saved = savePreImport({ at: new Date().toISOString(), json, fileName: file.name })
+      const err = importData(parsed.data)
+      if (err) { toast(`导入失败：${err}`, 'error'); return }
+
+      const next = readPreImport()
+      setStash(next)
+      toast(`已导入 ${sumCounts(parsed.counts)} 条记录`, 'success', saved && next ? {
+        label: '撤销',
+        onClick: () => rollback(next),
+      } : undefined)
+      if (!saved) toast('当前数据量较大，未能自动留存导入前备份，建议先手动导出', 'info')
     }
     reader.onerror = () => toast('读取文件失败', 'error')
     reader.readAsText(file)
@@ -274,13 +302,13 @@ function DataSection() {
         <DataAction
           icon={<FileDown className="h-4 w-4" />}
           title="导出数据"
-          desc="下载完整 JSON 备份"
+          desc="下载完整备份（含书架）"
           onClick={exportData}
         />
         <DataAction
           icon={<FileUp className="h-4 w-4" />}
           title="导入数据"
-          desc="从 JSON 备份恢复（会覆盖当前数据）"
+          desc="从备份恢复（可撤销）"
           onClick={() => fileRef.current?.click()}
         />
         <DataAction
@@ -310,8 +338,29 @@ function DataSection() {
       />
       <div className="flex items-start gap-2 rounded-xl bg-fg/5 px-3 py-2.5 text-[11px] leading-5 text-muted">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        导入前会进行结构校验（版本、必需字段），非法文件将被拒绝。建议先导出当前数据作为备份。
+        <span>
+          备份包含全部模块（任务、目标、日记、藏书等）。导入前会自动留存一份当前数据，误导了可以随时回滚；
+          老备份里缺失的模块会保留现状，不会被清空。
+        </span>
       </div>
+
+      {stash && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-line/15 bg-fg/[0.03] px-3 py-2.5">
+          <span className="flex min-w-0 items-center gap-2 text-[11px] text-muted">
+            <Undo2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              导入前备份 · {fmtStamp(stash.at)}
+              {stash.fileName ? ` · 来自 ${stash.fileName}` : ''}
+            </span>
+          </span>
+          <button
+            onClick={() => rollback(stash)}
+            className="focus-ring shrink-0 rounded-full bg-fg/[0.06] px-2.5 py-1 text-[11px] font-medium text-fg/80 transition-colors hover:bg-fg/10 hover:text-fg"
+          >
+            回滚
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmReset}
