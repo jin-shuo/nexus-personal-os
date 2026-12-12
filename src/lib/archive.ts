@@ -41,6 +41,30 @@ const FILES = import.meta.glob('../data/diary/*.md', {
   eager: true,
 }) as Record<string, string>
 
+/**
+ * 桌面版（exe）：preload 在页面脚本执行前就把 Obsidian 目录读好了，
+ * 挂在 window.nexusDesktop.archiveBundle 上。有本地数据时它优先于构建快照 ——
+ * 这样 exe 里看到的归档是磁盘上的当前状态，不再是打包那天冻住的一份。
+ * 网页版没有这个对象，照旧用打包进来的 diary 快照。
+ */
+interface InjectedBundle {
+  ok?: boolean
+  items?: { date: string; md: string }[]
+}
+
+const injected = (globalThis as { nexusDesktop?: { archiveBundle?: InjectedBundle } })
+  .nexusDesktop?.archiveBundle
+
+const runtimeFiles: Record<string, string> = {}
+if (injected?.ok && Array.isArray(injected.items)) {
+  for (const it of injected.items) {
+    if (it?.date && typeof it.md === 'string') runtimeFiles[`../data/diary/${it.date}.md`] = it.md
+  }
+}
+
+/** 有本地目录就用本地，否则用构建快照 */
+const SOURCE = Object.keys(runtimeFiles).length > 0 ? runtimeFiles : FILES
+
 /** 去掉 md 强调标记，保留正文 */
 function plain(s: string): string {
   return s
@@ -129,14 +153,52 @@ function parseDay(date: string, raw: string): ArchiveDay | null {
   return { date, week, groups, index, count, content }
 }
 
-/** 按日期倒序（最新在前） */
-export const archiveDays: ArchiveDay[] = Object.entries(FILES)
-  .map(([path, raw]) => {
-    const m = /(\d{4}-\d{2}-\d{2})\.md$/.exec(path)
-    return m ? parseDay(m[1], raw) : null
-  })
-  .filter((d): d is ArchiveDay => !!d)
-  .sort((a, b) => b.date.localeCompare(a.date))
+/** 把一组 diary md 解析成按日期倒序的归档天 */
+function buildDays(files: Record<string, string>): ArchiveDay[] {
+  return Object.entries(files)
+    .map(([filePath, raw]) => {
+      const m = /(\d{4}-\d{2}-\d{2})\.md$/.exec(filePath)
+      return m ? parseDay(m[1], raw) : null
+    })
+    .filter((d): d is ArchiveDay => !!d)
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/**
+ * 归档天数。注意这是**可变数组**：桌面版点「同步归档」时会原地替换内容，
+ * 这样所有 `archiveDays.find(...)` 的调用点都不用改；
+ * 组件侧靠 subscribeArchive + getArchiveVersion 触发重渲染。
+ */
+export const archiveDays: ArchiveDay[] = buildDays(SOURCE)
+
+const listeners = new Set<() => void>()
+let archiveVersion = 0
+
+export function subscribeArchive(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+export function getArchiveVersion(): number {
+  return archiveVersion
+}
+
+/** 桌面版：用刚读到的本地 md 覆盖归档，返回生效篇数 */
+export function setArchiveMd(items: { date: string; md: string }[]): number {
+  const files: Record<string, string> = {}
+  for (const it of items) {
+    if (it?.date && typeof it.md === 'string') files[`../data/diary/${it.date}.md`] = it.md
+  }
+  const next = buildDays(files)
+  if (!next.length) return 0
+  archiveDays.length = 0
+  archiveDays.push(...next)
+  archiveVersion++
+  listeners.forEach((fn) => fn())
+  return next.length
+}
 
 export const archiveLatest = archiveDays[0]?.date ?? ''
 

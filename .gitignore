@@ -3,6 +3,9 @@ node_modules/
 dist/
 *.local
 
+# 桌面版打包产物（安装包 100MB+，不进仓库）
+release/
+
 # 损坏仓库的本地备份（2026-12-12 对象库损坏时留的现场，不进仓库）
 .git.broken-*/
 .git.dead-*/

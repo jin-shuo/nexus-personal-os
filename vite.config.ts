@@ -14,6 +14,9 @@ import path from 'node:path'
 const buildId = Date.now().toString(36)
 
 export default defineConfig({
+  // 相对路径：桌面版通过 app://nexus/index.html 加载，绝对路径 /assets 会被解析到盘根。
+  // 网站部署在域名根路径，相对路径同样能正确解析，两边共用一份产物。
+  base: './',
   plugins: [
     react(),
     {

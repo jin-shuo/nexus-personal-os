@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   User, Palette, Target, Database, FileDown, FileUp, RotateCcw,
-  Trash2, Sun, Moon, Info, Keyboard, Undo2,
+  Trash2, Sun, Moon, Info, Keyboard, Undo2, RefreshCw, HardDrive,
 } from 'lucide-react'
 import { useAppStore } from '@/store/app'
 import { useDataStore } from '@/store/data'
 import { toast } from '@/store/toast'
+import { setArchiveMd } from '@/lib/archive'
 import {
   buildBackup, parseBackup, fileStamp, sumCounts,
   savePreImport, readPreImport, clearPreImport, type PreImportStash,
@@ -96,6 +97,13 @@ function ProfileSection() {
   const [name, setName] = useState(profile.name)
   const [tagline, setTagline] = useState(profile.tagline)
   const [error, setError] = useState('')
+
+  // draft 只在挂载时取一次值，导入备份后 profile 变了输入框却还是旧的，
+  // 看起来像"导入没生效"。跟着 store 走，外部改了才同步。
+  useEffect(() => {
+    setName(profile.name)
+    setTagline(profile.tagline)
+  }, [profile.name, profile.tagline])
 
   const save = () => {
     if (!name.trim()) { setError('名字不能为空'); return }
@@ -228,11 +236,16 @@ function DataSection() {
   const importData = useDataStore((s) => s.importData)
   const resetDemo = useDataStore((s) => s.resetDemo)
   const clearAll = useDataStore((s) => s.clearAll)
+  const clearAllHard = useDataStore((s) => s.clearAllHard)
   const fileRef = useRef<HTMLInputElement>(null)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [confirmHard, setConfirmHard] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   /** 导入前留档：从 localStorage 读，导入成功后刷新，回滚后清空 */
   const [stash, setStash] = useState<PreImportStash | null>(() => readPreImport())
+  const [syncing, setSyncing] = useState(false)
+  /** 桌面版桥；网页版是 undefined，所有操作自动回落浏览器行为 */
+  const desktop = typeof window !== 'undefined' ? window.nexusDesktop : undefined
 
   /** 当前数据整份快照——只剔除函数，以后加集合自动带上，不用再回来改清单 */
   const snapshot = () => buildBackup(useDataStore.getState() as unknown as Record<string, unknown>)
@@ -254,8 +267,39 @@ function DataSection() {
     toast('已恢复到导入前的数据')
   }
 
-  const exportData = () => {
+  /** 导入正文：桌面（原生对话框）与浏览器（FileReader）共用这一条路 */
+  const applyImportedText = (text: string, fileName: string) => {
+    // 先解析：解析不过就不该碰任何数据，也不该留档
+    const parsed = parseBackup(text)
+    if (!parsed.ok) { toast(`导入失败：${parsed.error}`, 'error'); return }
+
+    const { json } = snapshot()
+    const saved = savePreImport({ at: new Date().toISOString(), json, fileName })
+    const err = importData(parsed.data)
+    if (err) { toast(`导入失败：${err}`, 'error'); return }
+
+    const next = readPreImport()
+    setStash(next)
+    toast(`已导入 ${sumCounts(parsed.counts)} 条记录`, 'success', saved && next ? {
+      label: '撤销',
+      onClick: () => rollback(next),
+    } : undefined)
+    if (!saved) toast('当前数据量较大，未能自动留存导入前备份，建议先手动导出', 'info')
+  }
+
+  const exportData = async () => {
     const { json, meta } = snapshot()
+    const total = sumCounts(meta.counts)
+
+    // 桌面版走系统「另存为」：位置自选，也不受浏览器下载策略影响
+    if (desktop) {
+      const res = await desktop.saveBackup(json, `nexus-backup-${fileStamp()}.json`)
+      if (res.canceled) return
+      if (!res.ok) { toast(`导出失败：${res.error ?? '未知错误'}`, 'error'); return }
+      toast(`已保存 ${total} 条记录（含 ${meta.counts.books ?? 0} 本书）`)
+      return
+    }
+
     const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -264,7 +308,21 @@ function DataSection() {
     a.click()
     // 立刻 revoke 会让部分浏览器把下载截成 0 字节，等一拍再释放
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast(`已导出 ${sumCounts(meta.counts)} 条记录（含 ${meta.counts.books ?? 0} 本书）`)
+    toast(`已导出 ${total} 条记录（含 ${meta.counts.books ?? 0} 本书）`)
+  }
+
+  const startImport = async () => {
+    if (!desktop) {
+      fileRef.current?.click()
+      return
+    }
+    const res = await desktop.openBackup()
+    if (res.canceled) return
+    if (!res.ok || typeof res.text !== 'string') {
+      toast(`读取失败：${res.error ?? '未知错误'}`, 'error')
+      return
+    }
+    applyImportedText(res.text, res.path ?? '备份文件')
   }
 
   const onImportFile = (file: File) => {
@@ -273,43 +331,40 @@ function DataSection() {
       return
     }
     const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result)
-      // 先解析：解析不过就不该碰任何数据，也不该留档
-      const parsed = parseBackup(text)
-      if (!parsed.ok) { toast(`导入失败：${parsed.error}`, 'error'); return }
-
-      const { json } = snapshot()
-      const saved = savePreImport({ at: new Date().toISOString(), json, fileName: file.name })
-      const err = importData(parsed.data)
-      if (err) { toast(`导入失败：${err}`, 'error'); return }
-
-      const next = readPreImport()
-      setStash(next)
-      toast(`已导入 ${sumCounts(parsed.counts)} 条记录`, 'success', saved && next ? {
-        label: '撤销',
-        onClick: () => rollback(next),
-      } : undefined)
-      if (!saved) toast('当前数据量较大，未能自动留存导入前备份，建议先手动导出', 'info')
-    }
+    reader.onload = () => applyImportedText(String(reader.result), file.name)
     reader.onerror = () => toast('读取文件失败', 'error')
     reader.readAsText(file)
   }
 
+  /** 桌面版：直接读 Obsidian 目录，刷新归档页（不经过网站、不重新构建） */
+  const syncLocalArchive = async () => {
+    if (!desktop) return
+    setSyncing(true)
+    try {
+      const res = await desktop.syncArchive()
+      if (!res.ok) { toast(`同步失败：${res.error ?? '未知错误'}`, 'error'); return }
+      const applied = setArchiveMd(res.items ?? [])
+      if (!applied) { toast('目录里没有可解析的归档文件', 'info'); return }
+      toast(`已同步 ${applied} 篇归档${res.latest ? `，最新 ${res.latest}` : ''}`)
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
-    <Section icon={<Database className="h-4 w-4" />} title="数据管理" description="全部数据保存在本地浏览器（localStorage）">
+    <Section icon={<Database className="h-4 w-4" />} title="数据管理" description={desktop ? '全部数据保存在本机应用目录，与网站互不影响' : '全部数据保存在本地浏览器（localStorage）'}>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <DataAction
           icon={<FileDown className="h-4 w-4" />}
           title="导出数据"
-          desc="下载完整备份（含书架）"
+          desc={desktop ? '保存完整备份到本地（含书架）' : '下载完整备份（含书架）'}
           onClick={exportData}
         />
         <DataAction
           icon={<FileUp className="h-4 w-4" />}
           title="导入数据"
           desc="从备份恢复（可撤销）"
-          onClick={() => fileRef.current?.click()}
+          onClick={startImport}
         />
         <DataAction
           icon={<RotateCcw className="h-4 w-4" />}
@@ -324,6 +379,16 @@ function DataSection() {
           danger
           onClick={() => setConfirmClear(true)}
         />
+        {/* 独占一行：这是"迁移完成后清场"的最后一击，与上面四个常规操作分开 */}
+        <div className="sm:col-span-2">
+          <DataAction
+            icon={<Trash2 className="h-4 w-4" />}
+            title="清空全部（含书架）"
+            desc="迁移到桌面版后，给网站清场用——连藏书阁一起清，之后刷新不会再长回来"
+            danger
+            onClick={() => setConfirmHard(true)}
+          />
+        </div>
       </div>
       <input
         ref={fileRef}
@@ -362,6 +427,37 @@ function DataSection() {
         </div>
       )}
 
+      {desktop && (
+        <div className="rounded-xl border border-line/15 bg-fg/[0.02] p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] text-muted">
+                <HardDrive className="h-3.5 w-3.5" /> 本地归档目录
+              </p>
+              <p className="mt-0.5 truncate text-[12px] text-fg/80" title={desktop.archiveBundle?.dir || ''}>
+                {desktop.archiveBundle?.dir || '未读取到目录'}
+              </p>
+              <p className="mt-1 text-[11px] text-muted/80">
+                {desktop.archiveBundle?.ok
+                  ? `${desktop.archiveBundle.count ?? 0} 篇，最新 ${desktop.archiveBundle.latest || '—'}`
+                  : (desktop.archiveBundle?.error || '归档目录不可用')}
+              </p>
+            </div>
+            <button
+              onClick={syncLocalArchive}
+              disabled={syncing}
+              className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-fg/[0.06] px-3 py-1.5 text-[12px] font-medium text-fg/85 transition-colors hover:bg-fg/10 disabled:opacity-40"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
+              {syncing ? '同步中' : '立即同步'}
+            </button>
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-muted/70">
+            桌面版直接读取本机目录，不再经过网站构建；这里显示的就是磁盘上的当前内容。
+          </p>
+        </div>
+      )}
+
       <ConfirmDialog
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
@@ -378,6 +474,20 @@ function DataSection() {
         confirmLabel="全部清空"
         onConfirm={() => { clearAll(); toast('本地数据已清空', 'info') }}
       />
+      <ConfirmDialog
+        open={confirmHard}
+        onClose={() => setConfirmHard(false)}
+        title="清空全部个人数据"
+        message="将删除任务、目标、项目、心情、事件、日记，以及整张书架。AI 实验室的示例内容会保留。此操作无法撤销——如果还没把数据导入桌面版，请先导出备份。"
+        confirmLabel="全部清空"
+        onConfirm={() => {
+          clearAllHard()
+          // 导入前留档里也有一份个人数据，清场时一并抹掉，别留尾巴
+          clearPreImport()
+          setStash(null)
+          toast('已清空全部个人数据', 'info')
+        }}
+      />
     </Section>
   )
 }
@@ -389,7 +499,7 @@ function DataAction({
     <button
       onClick={onClick}
       className={cn(
-        'focus-ring flex items-center gap-3 rounded-xl border border-line/15 px-4 py-3 text-left transition hover:border-line/30',
+        'focus-ring flex w-full items-center gap-3 rounded-xl border border-line/15 px-4 py-3 text-left transition hover:border-line/30',
         danger && 'hover:border-danger/40 hover:bg-danger/5',
       )}
     >

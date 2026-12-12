@@ -79,6 +79,12 @@ export interface DataState extends NexusData {
   importData: (raw: unknown) => string | null
   resetDemo: () => void
   clearAll: () => void
+  /**
+   * 连书架一起清空。
+   * 用在「数据迁到桌面版后给网站清场」：网站不再保留任何个人内容，
+   * 但 AI 实验室的示例履历/工作流/Prompt 属于系统内容，仍然保留。
+   */
+  clearAllHard: () => void
 }
 
 /** 校验导入数据的结构（规则见 lib/backup 的 checkBackupObject，与之共用） */
@@ -829,6 +835,19 @@ export const useDataStore = create<DataState>()(
           // 书架是用户自建内容，清空个人数据时不抹掉
           books: s.books,
           // 同时标记"已接管"：否则被清空的数据在下次刷新时会把示例重新种回来
+          aiModelsSeeded: true,
+          agentsSeeded: true,
+          promptsSeeded: true,
+          booksSeeded: true,
+        })),
+
+      clearAllHard: () =>
+        set((s) => ({
+          ...emptyCollections(),
+          // 系统内容保留（与 clearAll 一致）：它们是程序的示例数据，不是个人痕迹
+          aiModels: s.aiModels,
+          agents: s.agents,
+          prompts: s.prompts,
           aiModelsSeeded: true,
           agentsSeeded: true,
           promptsSeeded: true,

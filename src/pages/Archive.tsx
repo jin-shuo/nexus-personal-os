@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CalendarRange, Search, Sparkles } from 'lucide-react'
 import { Card } from '@/components/ui/primitives'
-import { archiveDays, type ArchiveDay, type ArchiveGroup } from '@/lib/archive'
+import {
+  archiveDays, subscribeArchive, getArchiveVersion,
+  type ArchiveDay, type ArchiveGroup,
+} from '@/lib/archive'
 
 function ItemRow({ text, category, stars }: { text: string; category: string; stars: number }) {
   return (
@@ -87,6 +90,8 @@ function DayDetail({ day }: { day: ArchiveDay }) {
 export default function Archive() {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
+  // 桌面版「同步归档」后数组是原地替换的，靠版本号触发重算与重渲染
+  const archiveVersion = useSyncExternalStore(subscribeArchive, getArchiveVersion, () => 0)
 
   const days = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -98,7 +103,7 @@ export default function Archive() {
         g.items.some((i) => i.text.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)),
       ),
     )
-  }, [query])
+  }, [query, archiveVersion])
 
   useEffect(() => {
     if (selected >= days.length) setSelected(0)
