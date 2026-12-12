@@ -25,6 +25,11 @@ const PLAN = [
     '抖音账本聚合（跑 scripts/sync-douyin.mjs 从本地账本生成）',
   ],
   [
+    'src/data/douyin/deep.json',
+    '[]\n',
+    '抖音深度吸收条目（tier=吸收 且停留≥20s，180 天窗口；同样是 sync-douyin.mjs 产出）',
+  ],
+  [
     'src/data/privacy-rules.json',
     null, // 从 example 复制
     '姓名/事件脱敏词典（含真实姓名，只能本地保留）',
@@ -63,7 +68,7 @@ for (const [rel, content, desc] of PLAN) {
   console.log(`  + 新建 ${rel}  ← ${desc}`)
 }
 
-for (const dir of ['src/data/diary', 'src/data/douyin/items', 'public/douyin']) {
+for (const dir of ['src/data/diary', 'src/data/douyin/items', 'src/data/douyin-insights', 'public/douyin']) {
   const dst = path.join(ROOT, dir)
   if (!fs.existsSync(dst)) {
     fs.mkdirSync(dst, { recursive: true })
