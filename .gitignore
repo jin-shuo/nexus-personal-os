@@ -29,6 +29,9 @@ src/data/douyin/items/
 src/data/douyin/deep.json
 public/douyin/
 
+# 电脑用时（ProcrastiTracker）按天聚合，含本机应用名与使用时长
+src/data/screentime/
+
 # 脱敏词典：含真实姓名，只能用本地的 privacy-rules.json，
 # 新环境请复制 src/data/privacy-rules.example.json 后自行填写
 src/data/privacy-rules.json

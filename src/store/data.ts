@@ -7,7 +7,7 @@ import type {
   UserProfile, Settings, AIModelConfig, AIModelStatus,
   ThoughtCategory, LearningCategory, LifeEventType, TaskPriority, ProjectStatus, ExperimentStatus,
 } from '@/types'
-import { createSeed, createSeedModels } from '@/data/seed'
+import { createSeed, createDemoSeed, createSeedModels } from '@/data/seed'
 import { createSeedAgents, createSeedPrompts } from '@/data/seed-ai'
 import { createSeedBooks, SEED_PATCHES, CURRENT_SEED_PATCH } from '@/data/book-seed'
 import aiTerms from '@/data/ai-terms.json'
@@ -820,7 +820,8 @@ export const useDataStore = create<DataState>()(
         return null
       },
 
-      resetDemo: () => set({ ...createSeed() }),
+      // 「恢复演示数据」是主动索取示例，走出厂空白之外的另一份种子
+      resetDemo: () => set({ ...createDemoSeed() }),
 
       clearAll: () =>
         set((s) => ({

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Bot, Video, Sparkles, BookMarked,
   Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
-  ClipboardList, AlertCircle, ChevronRight, Wrench,
+  ClipboardList, AlertCircle, ChevronRight, Wrench, CalendarRange,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
@@ -23,6 +23,7 @@ interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { key: 'overview', label: '总览', en: 'Overview', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
   { key: 'execution', label: '执行台', en: 'Execution', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
+  { key: 'archive', label: '每日归档', en: 'Daily Archive', icon: <CalendarRange className="h-[18px] w-[18px]" /> },
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
@@ -30,7 +31,16 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'tools', label: '工具箱', en: 'Tools', icon: <Wrench className="h-[18px] w-[18px]" /> },
 ]
 
+/**
+ * 侧栏可见项。每日归档里是日记正文（已脱敏，但仍是私密内容），
+ * 只在桌面版（app://nexus，本机）出现；网页版即使带 sharecode 也不该把这几十篇推到公网。
+ */
+const NAV_VISIBLE = NAV_ITEMS.filter(
+  (item) => item.key !== 'archive' || (typeof window !== 'undefined' && !!window.nexusDesktop),
+)
+
 const BOTTOM_ITEMS: NavItem[] = [
+
   { key: 'settings', label: '设置', en: 'Settings', icon: <Settings className="h-[18px] w-[18px]" /> },
   { key: 'about', label: '关于 NEXUS', en: 'About NEXUS', icon: <Info className="h-[18px] w-[18px]" /> },
 ]
@@ -101,7 +111,7 @@ function Sidebar() {
             空间
           </div>
         )}
-        {NAV_ITEMS.map((item) => (
+        {NAV_VISIBLE.map((item) => (
           <NavButton key={item.key} item={item} collapsed={collapsed} />
         ))}
         <div className="mt-auto" />
@@ -167,7 +177,7 @@ function createDrawerPortal(open: boolean, onClose: () => void) {
             </div>
             <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
               <div className="mb-1 px-3 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted/60">空间</div>
-              {NAV_ITEMS.map((item) => (
+              {NAV_VISIBLE.map((item) => (
                 <NavButton key={item.key} item={item} onClick={onClose} />
               ))}
               <div className="mt-4 mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted/60">系统</div>

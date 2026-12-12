@@ -17,6 +17,14 @@ try {
   console.error('[preload] 归档预取失败', e && e.message)
 }
 
+/** 抖音账本汇总（days + deep，约 170KB）同样在页面脚本前取好，页面直接用 */
+let douyinBundle = { ok: false, days: [], deep: [] }
+try {
+  douyinBundle = ipcRenderer.sendSync('nexus:douyin:meta-sync') || douyinBundle
+} catch (e) {
+  console.error('[preload] 抖音账本预取失败', e && e.message)
+}
+
 contextBridge.exposeInMainWorld('nexusDesktop', {
   isDesktop: true,
   versions: {
@@ -30,6 +38,17 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   syncArchive: () => ipcRenderer.invoke('nexus:archive:sync'),
   archiveDir: () => ipcRenderer.invoke('nexus:archive:dir'),
   pickArchiveDir: () => ipcRenderer.invoke('nexus:archive:pick-dir'),
+  /** 启动时预取的抖音账本汇总（days + deep） */
+  douyinBundle,
+  /** 按天取视频明细，缺失时 reject 由页面提示 */
+  douyinItems: async (date) => {
+    const res = await ipcRenderer.invoke('nexus:douyin:items', date)
+    if (!res || !res.ok) throw new Error(res?.error || `未收录 ${date} 的明细`)
+    return res.items
+  },
+  douyinDir: () => ipcRenderer.invoke('nexus:douyin:dir'),
+  pickDouyinDir: () => ipcRenderer.invoke('nexus:douyin:pick-dir'),
+  reloadDouyin: () => ipcRenderer.invoke('nexus:douyin:meta'),
   /** 备份：系统「另存为」/「打开」对话框 */
   saveBackup: (text, defaultName) => ipcRenderer.invoke('nexus:backup:save', { text, defaultName }),
   openBackup: () => ipcRenderer.invoke('nexus:backup:open'),

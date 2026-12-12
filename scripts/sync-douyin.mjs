@@ -23,6 +23,14 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const DOUYIN_SRC = process.env.DOUYIN_DAILY_SRC ||
   'C:/Users/Administrator/Desktop/AI工作台/Workbuddy分身/长任务/douyin_keeper/data/daily'
 
+/**
+ * 桌面版（exe）直读的本地账本目录。
+ * exe 启动时读这里的 days.json / deep.json，展开某天时读 items/<date>.json，
+ * 所以每天同步完往这里镜像一份，exe 下次打开就是新数据，不需要重新打包。
+ */
+export const DOUYIN_MIRROR = process.env.NEXUS_DOUYIN_MIRROR ||
+  'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/nexus-data/douyin'
+
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 /**
@@ -106,6 +114,7 @@ export function syncDouyin({
   dst = path.join(root, 'src', 'data', 'douyin', 'days.json'),
   itemsDir = path.join(root, 'src', 'data', 'douyin', 'items'),
   compatDir = path.join(root, 'public', 'douyin'),
+  mirrorDir = DOUYIN_MIRROR,
   scrubber = makeScrubber(loadPrivacyRules(root)),
 } = {}) {
   const stats = { days: 0, added: 0, updated: 0, total: 0, latest: '', skipped: false, changed: false }
@@ -273,8 +282,40 @@ export function syncDouyin({
   stats.itemDays = itemsByDate.size
   stats.latest = days.at(-1)?.date || ''
   stats.changed = !!(stats.added || stats.updated)
+
+  // 镜像到 exe 直读的本地账本目录。失败不影响网站构建（顶多 exe 里还是旧数据），
+  // 所以只告警不抛错；文件已存在且内容相同则跳过，避免每天无谓重写。
+  stats.mirror = mirrorLocal({ daysFile: dst, deepFile, itemsByDate, mirrorDir })
   return stats
 }
+
+/** 把刚写好的账本复制一份到 exe 的本地数据目录 */
+function mirrorLocal({ daysFile, deepFile, itemsByDate, mirrorDir }) {
+  if (!mirrorDir) return false
+  try {
+    const itemsOut = path.join(mirrorDir, 'items')
+    fs.mkdirSync(itemsOut, { recursive: true })
+    const copyIfDifferent = (from, to) => {
+      if (!fs.existsSync(from)) return
+      const next = fs.readFileSync(from)
+      if (fs.existsSync(to) && fs.readFileSync(to).equals(next)) return
+      fs.writeFileSync(to, next)
+    }
+    copyIfDifferent(daysFile, path.join(mirrorDir, 'days.json'))
+    copyIfDifferent(deepFile, path.join(mirrorDir, 'deep.json'))
+    for (const date of itemsByDate.keys()) {
+      copyIfDifferent(
+        path.join(path.dirname(daysFile), 'items', `${date}.json`),
+        path.join(itemsOut, `${date}.json`),
+      )
+    }
+    return true
+  } catch (e) {
+    console.warn('本地账本镜像失败（exe 会继续用旧数据）：', e.message)
+    return false
+  }
+}
+
 function report(s) {
   if (s.skipped) return
   const itemDays = s.itemDays ? `，含视频明细 ${s.itemDays} 天` : ''

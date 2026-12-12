@@ -11,20 +11,33 @@
 
 ## 站点内容
 
+五个主模块，加两个辅助页：
+
 | 模块 | 说明 |
 | --- | --- |
-| 总览 Overview | 今日任务、习惯、学习时长、注意力分数的聚合视图 |
-| 学习 Learning | 课程、学习记录、错题本、每日目标 |
-| 自我空间 SelfSpace | 日记、心情、目标；缺的日期会从「每日归档」自动补齐 |
-| 思维空间 MindSpace | 想法、概念、联系，支持标签与检索 |
-| 生活空间 LifeSpace | 生活侧的目标与记录 |
-| AI 工作室 AIStudio | 使用过的 AI 履历（接入方式/流程/踩坑）、Agent、Prompt、实验记录 |
-| 抖音时间线 DouyinTimeline | 注意力账本：每日聚合指标、七层分布、48 格热力、当日视频明细 |
-| 三纪 Sanji | 《倪师三纪》语料阅读器，带小节存档点与全文检索 |
-| 观星阁 Guanxingge | 相术/命理知识库（手相九宫、面相识人、星盘、紫微） |
-| 每日归档 Archive | Obsidian 日记的脱敏投影，只读 |
+| 总览 Overview | 聚焦页：今日任务、今日焦点、持续推进、五空间入口 |
+| 执行台 Execution | 完整管理页：任务 / 目标 / 项目三个页签，按日期与状态筛选 |
+| AI 实验室 AILab | 用过的 AI 履历（接入方式 / 流程 / 踩坑）、Agent、Prompt、实验记录 |
+| 抖音时间线 Douyin | 注意力账本：每日聚合指标、七层分布、48 格热力、当日明细、深度吸收内嵌模块 |
+| 玄学知识库 Guanxingge | 相术 / 命理知识库（手相九宫、面相识人、星盘、紫微）与课程笔记 |
+| 藏书阁 BookCollection | 书架、阅读状态、分类与读书笔记 |
+| 每日归档 Archive | Obsidian 日记的只读投影，**仅桌面版可见**（网页版不加载，避免日记上公网） |
 | 工具箱 Tools | 自制工具索引 + 浏览器书签 |
-| 设置 Settings | 数据导入导出、主题、示例数据 |
+| 设置 Settings | 数据导入导出、备份回滚、目录设置、主题 |
+
+## 两种形态
+
+同一份代码，两种跑法：
+
+- **网页版**（`vite build` + 静态托管）：只读展示，数据在构建时由本地脚本同步进 bundle。
+- **桌面版**（Electron，`npm run desktop`）：`app://nexus` 自定义协议，独立 origin，
+  localStorage 与网页版天然隔离；归档与抖音账本改为**启动时直读本地目录**，
+  不再依赖重新打包，也不用把日记塞进 bundle。
+
+```bash
+npm run desktop        # 开发态起窗口
+npm run dist           # 出 Windows 安装包（release/）
+```
 
 ## 技术栈
 
@@ -55,10 +68,11 @@ node node_modules/vite/bin/vite.js build        # 产物在 dist/
 | 数据 | 来源 | 生成方式 |
 | --- | --- | --- |
 | `src/data/diary/*.md` | Obsidian 每日归档目录 | `scripts/sync-archive.mjs` |
-| `src/data/douyin/days.json`、`src/data/douyin/items/`、`public/douyin/` | 注意力账本 `data/daily/*.json` | `scripts/sync-douyin.mjs` |
+| `src/data/douyin/days.json`、`items/`、`deep.json`、`public/douyin/` | 注意力账本 `data/daily/*.json` | `scripts/sync-douyin.mjs` |
 | `src/data/bookmarks.json` | 浏览器书签文件 | `scripts/sync-bookmarks.mjs` |
 | `src/data/privacy-rules.json` | 手写脱敏词典 | 复制 `privacy-rules.example.json` 自行填写 |
 | `public/sanji/corpus.json` | 本地《倪师三纪》笔记库 | `scripts/build-sanji.mjs` |
+| `src/data/screentime/` | ProcrastiTracker 本机数据库 | `scripts/sync-procrastitracker.mjs` |
 
 两个源目录都支持环境变量覆盖，默认值指向作者本机：
 
@@ -88,14 +102,25 @@ ARCHIVE_SRC="D:/notes/日记" DOUYIN_DAILY_SRC="D:/ledger/daily" node scripts/sy
 ## 目录结构
 
 ```
+electron/           Electron 主进程与 preload（app:// 协议、本地目录直读、原生对话框）
+build/              应用图标（scripts/make-icon.py 生成，含多尺寸 ico）
 scripts/            同步与生成脚本（Node，零外部依赖）
   lib/privacy.mjs   脱敏实现，归档与账本共用
   sync-site.mjs     每日同步唯一入口
 src/
   components/       UI 组件（layout / ui / 全局搜索 / 快速创建）
   data/             静态数据与脱敏规则（个人数据不入库）
-  lib/              纯逻辑：存储、归档投影、账本解析、Markdown 渲染
-  pages/            13 个页面
+  lib/              纯逻辑：存储、备份、归档投影、账本解析、Markdown 渲染
+  pages/            页面（总览 / 执行台 / AI / 抖音 / 玄学 / 藏书阁 / 归档 / 工具箱 / 设置）
   store/            Zustand store（app / data / toast）
   types/            全局类型
 ```
+
+## 出厂状态
+
+首次启动是**空白骨架**：没有示例任务、目标、书，各页显示自己的空状态引导。
+想看例子走设置页「恢复演示数据」（`createDemoSeed()`），它不会自动播种。
+
+玄学知识库、工具箱、抖音时间线、每日归档不属于 seed——它们是静态内容或磁盘投影，
+空装同样可见。
+

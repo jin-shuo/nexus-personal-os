@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type Page =
-  | 'overview' | 'execution' | 'ai' | 'douyin' | 'gxg' | 'bookcase' | 'tools'
+  | 'overview' | 'execution' | 'archive' | 'ai' | 'douyin' | 'gxg' | 'bookcase' | 'tools'
   | 'settings' | 'about'
 
 export type ExecutionTab = 'tasks' | 'goals' | 'projects'

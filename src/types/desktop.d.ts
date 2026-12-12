@@ -12,6 +12,17 @@ export interface ArchiveBundle {
   error?: string
 }
 
+/** 抖音账本汇总（days.json + deep.json），体积小，启动即取 */
+export interface DouyinBundle {
+  ok?: boolean
+  dir?: string
+  days?: unknown[]
+  deep?: unknown[]
+  count?: number
+  latest?: string
+  error?: string
+}
+
 export interface NexusDesktopBridge {
   isDesktop: true
   versions: { electron: string; chrome: string; node: string }
@@ -20,6 +31,12 @@ export interface NexusDesktopBridge {
   syncArchive: () => Promise<ArchiveBundle>
   archiveDir: () => Promise<{ dir: string }>
   pickArchiveDir: () => Promise<{ ok: boolean; dir?: string; canceled?: boolean }>
+  /** preload 在页面脚本前预取的抖音账本汇总 */
+  douyinBundle: DouyinBundle
+  douyinItems: (date: string) => Promise<unknown[]>
+  douyinDir: () => Promise<{ dir: string }>
+  pickDouyinDir: () => Promise<{ ok: boolean; dir?: string; canceled?: boolean; meta?: DouyinBundle }>
+  reloadDouyin: () => Promise<DouyinBundle>
   saveBackup: (text: string, defaultName: string) => Promise<{
     ok: boolean; path?: string; canceled?: boolean; error?: string
   }>
@@ -27,7 +44,8 @@ export interface NexusDesktopBridge {
     ok: boolean; path?: string; text?: string; size?: number; canceled?: boolean; error?: string
   }>
   appInfo: () => Promise<{
-    version: string; userData: string; archiveDir: string; dist: string; electron: string; chrome: string
+    version: string; userData: string; archiveDir: string; douyinDir: string
+    dist: string; electron: string; chrome: string
   }>
   openUserData: () => Promise<void>
 }

@@ -1,6 +1,6 @@
 import type { AIModel, NexusData } from '@/types'
 import { uid, daysAgo, todayStr } from '@/lib/utils'
-import { createSeedBooks } from './book-seed'
+import { createSeedBooks, CURRENT_SEED_PATCH } from './book-seed'
 
 /**
  * 「使用过的 AI」示例履历
@@ -353,8 +353,11 @@ export function createSeedModels(): AIModel[] {
   ]
 }
 
-/** 演示数据：日期相对今天生成，保证日历/任务/学习统计开箱即用 */
-export function createSeed(): NexusData {
+/**
+ * 演示数据：日期相对今天生成，保证日历/任务/学习统计开箱即用。
+ * 出厂默认不再用它（见文件末尾 createSeed），只留给设置页「恢复演示数据」。
+ */
+export function createDemoSeed(): NexusData {
   return {
     version: 1,
     profile: {
@@ -794,5 +797,48 @@ AI 时代的个人分工原则：
     ],
     books: createSeedBooks(),
     booksSeeded: true,
+  }
+}
+
+/**
+ * 出厂数据：只有界面骨架，没有任何示例任务、目标、书或 AI 履历。
+ *
+ * 为什么不再播种演示内容：exe 已经自成一派，新装后第一件事就是导入自己的
+ * 备份或直接开记 —— 四五条假任务只是要先删干净的干扰。
+ * 想看点例子用设置页的「恢复演示数据」（走 createDemoSeed）。
+ *
+ * 各 *Seeded 标记置 true 很关键：normalize 看到「空数组 + 未接管」会以为
+ * 是旧版本数据，又把示例灌回来。
+ */
+export function createSeed(): NexusData {
+  return {
+    version: 1,
+    profile: {
+      name: 'Explorer',
+      tagline: '认识自己，理解世界，构建自己的未来',
+      avatarInitials: 'EX',
+    },
+    settings: { dailyLearningGoal: 20 },
+    thoughts: [],
+    journals: [],
+    moods: [],
+    lifeEvents: [],
+    courses: [],
+    learningRecords: [],
+    mistakes: [],
+    tasks: [],
+    projects: [],
+    goals: [],
+    aiModels: [],
+    aiModelsSeeded: true,
+    agentsSeeded: true,
+    promptsSeeded: true,
+    agents: [],
+    prompts: [],
+    experiments: [],
+    weeklyReviews: [],
+    books: [],
+    booksSeeded: true,
+    booksSeedPatch: CURRENT_SEED_PATCH,
   }
 }

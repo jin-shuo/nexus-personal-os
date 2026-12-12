@@ -9,7 +9,7 @@ import {
 import { Card, Empty } from '@/components/ui/primitives'
 import { useAppStore } from '@/store/app'
 import { cn } from '@/lib/utils'
-import { loadDouyinItems, loadDouyinInsights, douyinDays, fmtDuration, type DouyinDay, type DouyinItem, type VideoInsight } from '@/lib/douyin'
+import { loadDouyinItems, loadDouyinInsights, douyinDays, injectedDeep, fmtDuration, type DouyinDay, type DouyinItem, type VideoInsight } from '@/lib/douyin'
 
 const TIER_COLOR: Record<string, string> = {
   吸收: 'bg-accent/70',
@@ -224,6 +224,11 @@ function DeepAbsorb() {
 
   useEffect(() => {
     let alive = true
+    // 桌面版已把本地 deep.json 预取进来了，优先用它；网页版才去拿打包的 chunk
+    if (injectedDeep) {
+      setItems(injectedDeep as DeepItem[])
+      return () => { alive = false }
+    }
     import('../data/douyin/deep.json')
       .then((m) => { if (alive) setItems(Array.isArray(m.default) ? (m.default as DeepItem[]) : []) })
       .catch(() => { if (alive) { setFailed(true); setItems([]) } })

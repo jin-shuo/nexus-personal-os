@@ -5,6 +5,7 @@ import { GlobalSearch, } from '@/components/GlobalSearch'
 import { QuickCreate, Toaster } from '@/components/QuickCreate'
 import Overview from '@/pages/Overview'
 import Execution from '@/pages/LifeSpace'
+import Archive from '@/pages/Archive'
 import AIStudio from '@/pages/AIStudio'
 import DouyinTimeline from '@/pages/DouyinTimeline'
 import Guanxingge from '@/pages/Guanxingge'
@@ -20,6 +21,7 @@ function renderPage(page: Page) {
   switch (page) {
     case 'overview': return <Overview />
     case 'execution': return <Execution />
+    case 'archive': return <Archive />
     case 'ai': return <AIStudio />
     case 'douyin': return <DouyinTimeline />
     case 'gxg': return <Guanxingge />

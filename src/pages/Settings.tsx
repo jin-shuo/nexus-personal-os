@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   User, Palette, Target, Database, FileDown, FileUp, RotateCcw,
-  Trash2, Sun, Moon, Info, Keyboard, Undo2, RefreshCw, HardDrive,
+  Trash2, Sun, Moon, Info, Keyboard, Undo2, RefreshCw, HardDrive, Video,
 } from 'lucide-react'
 import { useAppStore } from '@/store/app'
 import { useDataStore } from '@/store/data'
@@ -246,6 +246,9 @@ function DataSection() {
   const [syncing, setSyncing] = useState(false)
   /** 桌面版桥；网页版是 undefined，所有操作自动回落浏览器行为 */
   const desktop = typeof window !== 'undefined' ? window.nexusDesktop : undefined
+  /** 抖音账本来源信息：桌面版启动时由 preload 预取，换目录后刷新 */
+  const [douyinBundle, setDouyinBundle] = useState(() => desktop?.douyinBundle)
+  const [pickingDouyin, setPickingDouyin] = useState(false)
 
   /** 当前数据整份快照——只剔除函数，以后加集合自动带上，不用再回来改清单 */
   const snapshot = () => buildBackup(useDataStore.getState() as unknown as Record<string, unknown>)
@@ -348,6 +351,27 @@ function DataSection() {
       toast(`已同步 ${applied} 篇归档${res.latest ? `，最新 ${res.latest}` : ''}`)
     } finally {
       setSyncing(false)
+    }
+  }
+
+  /**
+   * 桌面版：换抖音账本目录。
+   * 换完直接 reload —— 抖音天数是模块级常量，preload 也只在页面加载时读一次，
+   * 不刷新就看不到新目录的数据。
+   */
+  const pickDouyinDir = async () => {
+    if (!desktop) return
+    setPickingDouyin(true)
+    try {
+      const res = await desktop.pickDouyinDir()
+      if (res.canceled) { setPickingDouyin(false); return }
+      if (!res.ok) { toast('更换目录失败', 'error'); setPickingDouyin(false); return }
+      if (res.meta) setDouyinBundle(res.meta)
+      toast('已更换账本目录，正在重新加载', 'info')
+      setTimeout(() => window.location.reload(), 700)
+    } catch (e) {
+      toast(`更换目录失败：${(e as Error).message}`, 'error')
+      setPickingDouyin(false)
     }
   }
 
@@ -454,6 +478,37 @@ function DataSection() {
           </div>
           <p className="mt-2 text-[11px] leading-5 text-muted/70">
             桌面版直接读取本机目录，不再经过网站构建；这里显示的就是磁盘上的当前内容。
+          </p>
+        </div>
+      )}
+
+      {desktop && (
+        <div className="rounded-xl border border-line/15 bg-fg/[0.02] p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] text-muted">
+                <Video className="h-3.5 w-3.5" /> 抖音账本目录
+              </p>
+              <p className="mt-0.5 truncate text-[12px] text-fg/80" title={douyinBundle?.dir || ''}>
+                {douyinBundle?.dir || '未读取到目录'}
+              </p>
+              <p className="mt-1 text-[11px] text-muted/80">
+                {douyinBundle?.ok
+                  ? `${douyinBundle.count ?? 0} 天，最新 ${douyinBundle.latest || '—'}，深度吸收 ${douyinBundle.deep?.length ?? 0} 条`
+                  : `${douyinBundle?.error || '账本目录不可用'} · 当前用打包快照`}
+              </p>
+            </div>
+            <button
+              onClick={pickDouyinDir}
+              disabled={pickingDouyin}
+              className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-fg/[0.06] px-3 py-1.5 text-[12px] font-medium text-fg/85 transition-colors hover:bg-fg/10 disabled:opacity-40"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', pickingDouyin && 'animate-spin')} />
+              {pickingDouyin ? '切换中' : '更换目录'}
+            </button>
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-muted/70">
+            每天同步完账本会镜像到这里，打开应用即是最新数据，不用重装。目录里需要含 days.json。
           </p>
         </div>
       )}

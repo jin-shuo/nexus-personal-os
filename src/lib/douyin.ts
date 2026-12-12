@@ -47,10 +47,36 @@ export interface DouyinDay {
   itemCount?: number
 }
 
+/**
+ * 桌面版（exe）：preload 在页面脚本前把本地账本目录的 days.json / deep.json 读好，
+ * 挂在 window.nexusDesktop.douyinBundle 上。有它就用本地，否则用打包快照 ——
+ * 这样 WorkBuddy 每天跑完同步，exe 下次打开就是新数据，不用重新打包。
+ */
+interface InjectedDouyin {
+  ok?: boolean
+  days?: unknown[]
+  deep?: unknown[]
+}
+
+const injectedDouyin = (globalThis as { nexusDesktop?: { douyinBundle?: InjectedDouyin } })
+  .nexusDesktop?.douyinBundle
+
+const localDays =
+  injectedDouyin?.ok && Array.isArray(injectedDouyin.days) ? injectedDouyin.days : null
+
+/** 本地账本是否生效（设置页据此显示数据来源） */
+export const douyinFromLocal = !!localDays
+
 /** 同步脚本按日期升序写入，这里统一倒序（最新在前） */
-export const douyinDays: DouyinDay[] = (rawDays as unknown as DouyinDay[])
+export const douyinDays: DouyinDay[] = ((localDays ?? rawDays) as unknown as DouyinDay[])
   .slice()
   .sort((a, b) => b.date.localeCompare(a.date))
+
+/** 深度吸收索引：本地有就用本地的，页面拿不到时再走打包进来的 deep.json */
+export const injectedDeep: unknown[] | null =
+  injectedDouyin?.ok && Array.isArray(injectedDouyin.deep) && injectedDouyin.deep.length
+    ? injectedDouyin.deep
+    : null
 
 /**
  * 明细文件放在 src/data/douyin/items/，用 import.meta.glob 生成独立 chunk，
@@ -68,19 +94,30 @@ const itemsCache = new Map<string, Promise<DouyinItem[]>>()
 export function loadDouyinItems(date: string): Promise<DouyinItem[]> {
   const cached = itemsCache.get(date)
   if (cached) return cached
+
+  // 桌面版优先问本地账本目录，读不到再退回打包进来的 chunk
+  const desktop = (globalThis as { nexusDesktop?: { douyinItems?: (d: string) => Promise<unknown[]> } })
+    .nexusDesktop
+
   const key = `../data/douyin/items/${date}.json`
   const loader = itemModules[key]
-  if (!loader) {
-    const p = Promise.reject(new Error(`未收录 ${date} 的明细`))
-    itemsCache.set(date, p)
-    return p
-  }
-  const p = loader()
-    .then((m) => (Array.isArray(m?.default) ? m.default : []))
+
+  const fromDisk = desktop?.douyinItems
+    ? desktop.douyinItems(date)
+        .then((items) => (Array.isArray(items) ? (items as DouyinItem[]) : []))
+        .catch(() => null)
+    : Promise.resolve(null)
+
+  const p = fromDisk.then((items) => {
+    if (items && items.length) return items
+    if (!loader) throw new Error(`未收录 ${date} 的明细`)
+    return loader().then((m) => (Array.isArray(m?.default) ? m.default : []))
+  })
     .catch((e) => {
       itemsCache.delete(date) // 失败不缓存，便于用户点重试
       throw e instanceof Error ? e : new Error(String(e))
     })
+
   itemsCache.set(date, p)
   return p
 }

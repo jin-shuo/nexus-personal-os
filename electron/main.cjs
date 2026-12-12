@@ -28,6 +28,14 @@ const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json')
 const DEFAULT_ARCHIVE_DIR =
   'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/每日总结归档与记忆/Obsidian试点/日记'
 
+/**
+ * 抖音账本目录：由 scripts/sync-douyin.mjs 每日镜像写入。
+ * 放 userData 之外、桌面工作目录下，好处是不随安装/卸载消失、自己看得见也能备份；
+ * 换机器时在设置页选一次新目录即可（config.json 的 douyinDir）。
+ */
+const DEFAULT_DOUYIN_DIR =
+  'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/nexus-data/douyin'
+
 function readJson(file, fallback) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -47,6 +55,10 @@ function writeJson(file, value) {
 
 function archiveDir() {
   return readJson(CONFIG_FILE(), {}).archiveDir || DEFAULT_ARCHIVE_DIR
+}
+
+function douyinDir() {
+  return readJson(CONFIG_FILE(), {}).douyinDir || DEFAULT_DOUYIN_DIR
 }
 
 /* ---------------- app:// 协议 ---------------- */
@@ -280,6 +292,52 @@ function readArchive() {
   }
 }
 
+/**
+ * 抖音账本：days.json（每日汇总）+ deep.json（深度吸收索引）体积小，启动时一次读完；
+ * 按天的视频明细 items/<date>.json 体积大，等页面展开那天再单独取。
+ * 目录里没有文件时返回 ok:false，前端自动回落到打包时内联的快照。
+ */
+function readDouyinMeta() {
+  const dir = douyinDir()
+  try {
+    const daysFile = path.join(dir, 'days.json')
+    if (!fs.existsSync(daysFile)) {
+      return { ok: false, dir, error: `账本目录缺少 days.json：${dir}` }
+    }
+    const days = JSON.parse(fs.readFileSync(daysFile, 'utf8'))
+    if (!Array.isArray(days)) return { ok: false, dir, error: 'days.json 不是数组' }
+    let deep = []
+    const deepFile = path.join(dir, 'deep.json')
+    if (fs.existsSync(deepFile)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(deepFile, 'utf8'))
+        if (Array.isArray(parsed)) deep = parsed
+      } catch (e) {
+        console.error('[nexus] deep.json 解析失败', e.message)
+      }
+    }
+    const dates = days.map((d) => d && d.date).filter(Boolean).sort()
+    return { ok: true, dir, days, deep, count: days.length, latest: dates.at(-1) || '' }
+  } catch (e) {
+    return { ok: false, dir, error: e.message }
+  }
+}
+
+function readDouyinItems(date) {
+  const dir = douyinDir()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? ''))) {
+    return { ok: false, error: '日期格式不对' }
+  }
+  const file = path.join(dir, 'items', `${date}.json`)
+  try {
+    if (!fs.existsSync(file)) return { ok: false, error: `未收录 ${date} 的明细` }
+    const items = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return { ok: true, items: Array.isArray(items) ? items : [] }
+  } catch (e) {
+    return { ok: false, error: e.message }
+  }
+}
+
 function setupIpc() {
   // 导出：走系统「另存为」，比浏览器下载更适合桌面
   ipcMain.handle('nexus:backup:save', async (event, payload) => {
@@ -348,11 +406,33 @@ function setupIpc() {
 
   ipcMain.handle('nexus:archive:dir', () => ({ dir: archiveDir() }))
 
+  // 抖音账本：启动预取一份汇总（同步，preload 在页面脚本前调用），明细按天异步取
+  ipcMain.handle('nexus:douyin:meta', () => readDouyinMeta())
+  ipcMain.on('nexus:douyin:meta-sync', (event) => {
+    event.returnValue = readDouyinMeta()
+  })
+  ipcMain.handle('nexus:douyin:items', (_event, date) => readDouyinItems(date))
+  ipcMain.handle('nexus:douyin:dir', () => ({ dir: douyinDir() }))
+
+  ipcMain.handle('nexus:douyin:pick-dir', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || mainWindow
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: '选择抖音账本目录（含 days.json）',
+      properties: ['openDirectory'],
+      defaultPath: douyinDir(),
+    })
+    if (canceled || !filePaths?.length) return { ok: false, canceled: true }
+    const cfg = readJson(CONFIG_FILE(), {})
+    writeJson(CONFIG_FILE(), { ...cfg, douyinDir: filePaths[0] })
+    return { ok: true, dir: filePaths[0], meta: readDouyinMeta() }
+  })
+
   // 应用信息
   ipcMain.handle('nexus:app:info', () => ({
     version: app.getVersion(),
     userData: app.getPath('userData'),
     archiveDir: archiveDir(),
+    douyinDir: douyinDir(),
     dist: DIST,
     electron: process.versions.electron,
     chrome: process.versions.chrome,
