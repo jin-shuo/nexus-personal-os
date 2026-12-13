@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react'
 import {
-  AlertCircle, ArrowUpRight, BookMarked, Bot, Check,
-  ChevronRight, ClipboardList, Flag, FolderKanban,
-  Plus, Sparkles, Target, Video,
+  AlertCircle, ArrowUpRight, BookMarked, Bot, Check, ChevronRight, ClipboardList,
+  Flag, FolderKanban, Pencil, Plus, Sparkles, Target, Trash2, Video, Wrench,
 } from 'lucide-react'
 import { useDataStore } from '@/store/data'
-import { useAppStore, type ExecutionTab, type Page } from '@/store/app'
+import { useAppStore, type Page } from '@/store/app'
 import { toast } from '@/store/toast'
 import {
   Badge, Button, Card, CardBody, CardHeader, CardTitle, Empty,
   PageHeader, Progress,
 } from '@/components/ui/primitives'
-import { TaskDialog } from '@/pages/LifeSpace'
-import type { Task } from '@/types'
+import { Popconfirm } from '@/components/ui/popconfirm'
+import { TaskDialog } from '@/components/dialogs/TaskDialog'
+import { TaskListDialog } from '@/components/dialogs/TaskListDialog'
+import { GoalDialog } from '@/components/dialogs/GoalDialog'
+import { ProjectDialog } from '@/components/dialogs/ProjectDialog'
+import type { Goal, Project, Task } from '@/types'
 import { douyinDays } from '@/lib/douyin'
 import { gxgPages } from '@/lib/gxg'
 import {
@@ -53,31 +56,34 @@ export default function Overview() {
   const goals = useDataStore((s) => s.goals)
   const projects = useDataStore((s) => s.projects)
   const aiModels = useDataStore((s) => s.aiModels)
-  const agents = useDataStore((s) => s.agents)
-  const prompts = useDataStore((s) => s.prompts)
   const experiments = useDataStore((s) => s.experiments)
+  const prompts = useDataStore((s) => s.prompts)
   const books = useDataStore((s) => s.books)
   const updateItem = useDataStore((s) => s.updateItem)
+  const removeItem = useDataStore((s) => s.removeItem)
+  const addItem = useDataStore((s) => s.addItem)
   const setPage = useAppStore((s) => s.setPage)
   const setQuickOpen = useAppStore((s) => s.setQuickOpen)
-  const requestExecutionTab = useAppStore((s) => s.requestExecutionTab)
 
   const today = todayStr()
   const [scope, setScope] = useState<'today' | 'overdue' | 'all'>('today')
-  const [editingTask, setEditingTask] = useState<Task | null>(null)
+
+  // 编辑态：undefined = 没开；null = 新建；对象 = 编辑
+  const [taskDialog, setTaskDialog] = useState<Task | null | undefined>(undefined)
+  const [taskListOpen, setTaskListOpen] = useState(false)
+  const [goalDialog, setGoalDialog] = useState<Goal | null | undefined>(undefined)
+  const [projectDialog, setProjectDialog] = useState<Project | null | undefined>(undefined)
 
   const board = useMemo(() => {
     const active = tasks.filter((t) => !t.done)
     const overdue = sortTasks(active.filter((t) => isOverdue(t.dueDate)))
     const dueToday = sortTasks(active.filter((t) => t.dueDate === today))
     const unscheduled = sortTasks(active.filter((t) => !t.dueDate))
-    const later = sortTasks(active.filter((t) => !!t.dueDate && t.dueDate > today))
     return {
       active,
       overdue,
       dueToday,
       unscheduled,
-      later,
       todayScope: sortTasks([...overdue, ...dueToday]),
     }
   }, [tasks, today])
@@ -111,16 +117,20 @@ export default function Overview() {
   const latestDouyin = douyinDays[0]
 
   const go = (page: Page) => setPage(page)
-  const goExecution = (tab: ExecutionTab) => {
-    requestExecutionTab(tab)
-    setPage('execution')
-  }
 
   const completeTask = (task: Task) => {
     updateItem('tasks', task.id, { done: true })
     toast(`已完成：${task.title}`, 'success', {
       label: '撤销',
       onClick: () => updateItem('tasks', task.id, { done: false }),
+    })
+  }
+
+  const deleteTask = (task: Task) => {
+    removeItem('tasks', task.id)
+    toast(`已删除：${task.title}`, 'info', {
+      label: '撤销',
+      onClick: () => addItem('tasks', task),
     })
   }
 
@@ -131,14 +141,6 @@ export default function Overview() {
   ]
 
   const modules = [
-    {
-      page: 'execution' as Page,
-      label: '执行台',
-      icon: <ClipboardList className="h-4 w-4" />,
-      tone: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
-      metric: `${board.active.length} 项待办`,
-      hint: `${activeGoals.length} 个目标 · ${activeProjects.length} 个项目`,
-    },
     {
       page: 'ai' as Page,
       label: 'AI 实验室',
@@ -161,7 +163,7 @@ export default function Overview() {
       icon: <Sparkles className="h-4 w-4" />,
       tone: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
       metric: `${gxgPages.length} 个知识页`,
-      hint: '相术 · 四柱 · 紫微',
+      hint: '相术 · 四柱 · 星历',
     },
     {
       page: 'bookcase' as Page,
@@ -170,6 +172,14 @@ export default function Overview() {
       tone: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
       metric: `${books.length} 本书`,
       hint: `${linkedBooks} 个阅读入口`,
+    },
+    {
+      page: 'tools' as Page,
+      label: '工具箱',
+      icon: <Wrench className="h-4 w-4" />,
+      tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+      metric: '文本 · 站点',
+      hint: '本地计算，结果可复制下载',
     },
   ]
 
@@ -242,7 +252,7 @@ export default function Overview() {
                   board.active.length > 0 && scope !== 'all' ? (
                     <Button size="sm" variant="secondary" onClick={() => setScope('all')}>查看全部</Button>
                   ) : (
-                    <Button size="sm" variant="secondary" onClick={() => setQuickOpen(true)}><Plus className="h-3.5 w-3.5" />新建任务</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setTaskDialog(null)}><Plus className="h-3.5 w-3.5" />新建任务</Button>
                   )
                 }
               />
@@ -261,18 +271,19 @@ export default function Overview() {
                   return (
                     <div
                       key={task.id}
-                      className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-fg/[0.035]"
+                      className="group flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-fg/[0.035]"
                     >
                       <button
                         onClick={() => completeTask(task)}
                         className="focus-ring flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line/25 text-transparent transition hover:border-accent hover:bg-accent/10 hover:text-accent"
-                        title="标记完成"
+                        title="标记完成（可撤销）"
                       >
                         <Check className="h-3 w-3" />
                       </button>
                       <button
-                        onClick={() => setEditingTask(task)}
+                        onClick={() => setTaskDialog(task)}
                         className="focus-ring min-w-0 flex-1 rounded text-left"
+                        title="点击编辑"
                       >
                         <span className="line-clamp-2 block text-sm leading-5 text-fg/90 transition-colors group-hover:text-accent">
                           {task.title}
@@ -297,23 +308,44 @@ export default function Overview() {
                         {overdue && <AlertCircle className="h-3 w-3" />}
                         {dateText}
                       </span>
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted/30 transition-transform group-hover:translate-x-0.5 group-hover:text-muted" />
+                      <div className="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100 focus-within:opacity-100">
+                        <button
+                          onClick={() => setTaskDialog(task)}
+                          className="focus-ring rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg"
+                          title="编辑"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <Popconfirm message={`确定删除任务「${task.title}」吗？`} onConfirm={() => deleteTask(task)}>
+                          <button
+                            className="focus-ring rounded-lg p-1.5 text-muted transition hover:bg-danger/10 hover:text-danger"
+                            title="删除"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </Popconfirm>
+                      </div>
                     </div>
                   )
                 })}
                 {visibleTasks.length > 7 && (
-                  <p className="px-3 py-1 text-[10px] text-muted/60">还有 {visibleTasks.length - 7} 项，进入执行台查看</p>
+                  <button
+                    onClick={() => setTaskListOpen(true)}
+                    className="focus-ring w-full rounded-lg px-3 py-1 text-left text-[10px] text-muted/60 transition-colors hover:bg-fg/5 hover:text-fg"
+                  >
+                    还有 {visibleTasks.length - 7} 项，点开全部任务
+                  </button>
                 )}
               </div>
             )}
 
             <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/10 px-2 pt-3">
               <span className="text-[10px] text-muted/65">
-                勾选只负责完成，点击任务可查看与编辑
+                勾选完成可撤销 · 点标题编辑 · 行尾可删除
               </span>
               <div className="flex items-center gap-1">
                 <button
-                  onClick={() => goExecution('tasks')}
+                  onClick={() => setTaskListOpen(true)}
                   className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-muted transition-colors hover:bg-fg/5 hover:text-fg"
                 >
                   查看全部任务 <ArrowUpRight className="h-3 w-3" />
@@ -330,9 +362,9 @@ export default function Overview() {
               今日焦点
             </CardTitle>
             <button
-              onClick={() => goExecution('goals')}
+              onClick={() => setGoalDialog(focusGoal ?? null)}
               className="focus-ring rounded-lg p-1 text-muted transition-colors hover:bg-fg/5 hover:text-fg"
-              title="管理目标"
+              title={focusGoal ? '编辑目标' : '新建目标'}
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -341,7 +373,7 @@ export default function Overview() {
             {focusGoal ? (
               <>
                 <button
-                  onClick={() => goExecution('goals')}
+                  onClick={() => setGoalDialog(focusGoal)}
                   className="focus-ring group min-w-0 rounded-xl text-left"
                 >
                   <h3 className="line-clamp-2 text-base font-semibold leading-6 transition-colors group-hover:text-accent">
@@ -375,7 +407,7 @@ export default function Overview() {
                       {focusGoals.slice(1, 4).map((g) => (
                         <button
                           key={g.id}
-                          onClick={() => goExecution('goals')}
+                          onClick={() => setGoalDialog(g)}
                           className="focus-ring group flex w-full items-center gap-2 rounded-lg px-1 py-2 text-left"
                         >
                           <span className="min-w-0 flex-1 truncate text-xs text-fg/80 transition-colors group-hover:text-accent">
@@ -394,7 +426,7 @@ export default function Overview() {
                 title="还没有进行中的目标"
                 description="给未来一个可推进的方向"
                 className="flex-1 py-6"
-                action={<Button size="sm" variant="secondary" onClick={() => goExecution('goals')}>设定目标</Button>}
+                action={<Button size="sm" variant="secondary" onClick={() => setGoalDialog(null)}>设定目标</Button>}
               />
             )}
           </CardBody>
@@ -403,17 +435,9 @@ export default function Overview() {
 
       {/* 持续推进 */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">持续推进</h2>
-            <p className="mt-0.5 text-[11px] text-muted">只保留正在发生的事，避免目标与项目同时失焦</p>
-          </div>
-          <button
-            onClick={() => goExecution('projects')}
-            className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-muted transition-colors hover:bg-fg/5 hover:text-fg"
-          >
-            管理目标与项目 <ArrowUpRight className="h-3 w-3" />
-          </button>
+        <div>
+          <h2 className="text-sm font-semibold tracking-tight">持续推进</h2>
+          <p className="mt-0.5 text-[11px] text-muted">只保留正在发生的事 —— 点任意一条即可编辑或删除</p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
@@ -423,30 +447,54 @@ export default function Overview() {
                 <Target className="h-4 w-4 text-accent" />
                 长期目标
               </CardTitle>
-              <span className="text-[10px] text-muted">{activeGoals.length} 个进行中</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-muted">{activeGoals.length} 个进行中</span>
+                <button
+                  onClick={() => setGoalDialog(null)}
+                  className="focus-ring rounded-lg p-1 text-muted transition-colors hover:bg-fg/5 hover:text-fg"
+                  title="新建目标"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </CardHeader>
             <CardBody className="pt-2">
               {focusGoals.length === 0 ? (
-                <p className="py-4 text-xs text-muted">还没有进行中的目标。</p>
+                <div className="flex items-center justify-between gap-2 py-4">
+                  <p className="text-xs text-muted">还没有进行中的目标。</p>
+                  <Button size="sm" variant="secondary" onClick={() => setGoalDialog(null)}>
+                    <Plus className="h-3.5 w-3.5" />新建
+                  </Button>
+                </div>
               ) : (
                 <div className="divide-y divide-line/10">
                   {focusGoals.slice(0, 3).map((goal) => (
-                    <button
-                      key={goal.id}
-                      onClick={() => goExecution('goals')}
-                      className="focus-ring group flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-left"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium transition-colors group-hover:text-accent">{goal.title}</span>
-                        <span className="mt-0.5 block truncate text-[10px] text-muted">
-                          {goal.milestones.find((m) => !m.done)?.title ?? '暂无待完成里程碑'}
+                    <div key={goal.id} className="group flex items-center gap-1 rounded-lg px-1 transition-colors hover:bg-fg/[0.03]">
+                      <button
+                        onClick={() => setGoalDialog(goal)}
+                        className="focus-ring flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium transition-colors group-hover:text-accent">{goal.title}</span>
+                          <span className="mt-0.5 block truncate text-[10px] text-muted">
+                            {goal.milestones.find((m) => !m.done)?.title ?? '暂无待完成里程碑'}
+                          </span>
                         </span>
-                      </span>
-                      <span className="w-14 shrink-0">
-                        <Progress value={goal.progress} />
-                      </span>
-                      <span className="w-8 shrink-0 text-right font-mono text-[10px] text-muted">{goal.progress}%</span>
-                    </button>
+                        <span className="w-14 shrink-0">
+                          <Progress value={goal.progress} />
+                        </span>
+                        <span className="w-8 shrink-0 text-right font-mono text-[10px] text-muted">{goal.progress}%</span>
+                      </button>
+                      <div className="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100 focus-within:opacity-100">
+                        <button
+                          onClick={() => setGoalDialog(goal)}
+                          className="focus-ring rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg"
+                          title="编辑"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -459,29 +507,53 @@ export default function Overview() {
                 <FolderKanban className="h-4 w-4 text-accent" />
                 最近项目
               </CardTitle>
-              <span className="text-[10px] text-muted">{activeProjects.length} 个进行中</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-muted">{activeProjects.length} 个进行中</span>
+                <button
+                  onClick={() => setProjectDialog(null)}
+                  className="focus-ring rounded-lg p-1 text-muted transition-colors hover:bg-fg/5 hover:text-fg"
+                  title="新建项目"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </CardHeader>
             <CardBody className="pt-2">
               {activeProjects.length === 0 ? (
-                <p className="py-4 text-xs text-muted">还没有进行中的项目。</p>
+                <div className="flex items-center justify-between gap-2 py-4">
+                  <p className="text-xs text-muted">还没有进行中的项目。</p>
+                  <Button size="sm" variant="secondary" onClick={() => setProjectDialog(null)}>
+                    <Plus className="h-3.5 w-3.5" />新建
+                  </Button>
+                </div>
               ) : (
                 <div className="divide-y divide-line/10">
                   {activeProjects.slice(0, 3).map((project) => (
-                    <button
-                      key={project.id}
-                      onClick={() => goExecution('projects')}
-                      className="focus-ring group flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-left"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium transition-colors group-hover:text-accent">{project.title}</span>
-                        <span className="mt-0.5 block truncate text-[10px] text-muted">
-                          更新于 {relativeTime(project.updatedAt)}
+                    <div key={project.id} className="group flex items-center gap-1 rounded-lg px-1 transition-colors hover:bg-fg/[0.03]">
+                      <button
+                        onClick={() => setProjectDialog(project)}
+                        className="focus-ring flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium transition-colors group-hover:text-accent">{project.title}</span>
+                          <span className="mt-0.5 block truncate text-[10px] text-muted">
+                            更新于 {relativeTime(project.updatedAt)}
+                          </span>
                         </span>
-                      </span>
-                      <Badge className={cn('shrink-0', projectStatusMeta[project.status].badge)}>
-                        {projectStatusMeta[project.status].label}
-                      </Badge>
-                    </button>
+                        <Badge className={cn('shrink-0', projectStatusMeta[project.status].badge)}>
+                          {projectStatusMeta[project.status].label}
+                        </Badge>
+                      </button>
+                      <div className="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100 focus-within:opacity-100">
+                        <button
+                          onClick={() => setProjectDialog(project)}
+                          className="focus-ring rounded-lg p-1.5 text-muted transition hover:bg-fg/10 hover:text-fg"
+                          title="编辑"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -503,7 +575,7 @@ export default function Overview() {
               onClick={() => go(module.page)}
               className={cn(
                 'focus-ring group flex min-h-[112px] flex-col justify-between rounded-2xl border border-line/10 bg-card/55 p-3.5 text-left shadow-sm transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-accent/25 hover:bg-card/80',
-                // 五个模块在 2 列布局下会缺一格，最后一张跨列补齐；
+                // 奇数个模块在 2 列布局下会缺一格，最后一张跨列补齐；
                 // 跨列时改成横向排布，避免宽卡里出现大片空白
                 i === modules.length - 1 && 'col-span-2 max-sm:min-h-0 max-sm:flex-row max-sm:items-center max-sm:gap-3 sm:col-span-1',
               )}
@@ -521,7 +593,16 @@ export default function Overview() {
         </div>
       </section>
 
-      {editingTask && <TaskDialog task={editingTask} onClose={() => setEditingTask(null)} />}
+      {taskDialog !== undefined && (
+        <TaskDialog task={taskDialog} onClose={() => setTaskDialog(undefined)} />
+      )}
+      <TaskListDialog open={taskListOpen} onClose={() => setTaskListOpen(false)} />
+      {goalDialog !== undefined && (
+        <GoalDialog goal={goalDialog} onClose={() => setGoalDialog(undefined)} />
+      )}
+      {projectDialog !== undefined && (
+        <ProjectDialog project={projectDialog} onClose={() => setProjectDialog(undefined)} />
+      )}
     </div>
   )
 }

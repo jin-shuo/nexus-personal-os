@@ -4,10 +4,10 @@ import { AppShell } from '@/components/layout/AppLayout'
 import { GlobalSearch, } from '@/components/GlobalSearch'
 import { QuickCreate, Toaster } from '@/components/QuickCreate'
 import Overview from '@/pages/Overview'
-import Execution from '@/pages/LifeSpace'
 import Archive from '@/pages/Archive'
 import AIStudio from '@/pages/AIStudio'
 import DouyinTimeline from '@/pages/DouyinTimeline'
+import Screentime from '@/pages/Screentime'
 import Guanxingge from '@/pages/Guanxingge'
 import BookCollection from '@/pages/BookCollection'
 import Tools from '@/pages/Tools'
@@ -20,10 +20,10 @@ import About from '@/pages/About'
 function renderPage(page: Page) {
   switch (page) {
     case 'overview': return <Overview />
-    case 'execution': return <Execution />
     case 'archive': return <Archive />
     case 'ai': return <AIStudio />
     case 'douyin': return <DouyinTimeline />
+    case 'screentime': return <Screentime />
     case 'gxg': return <Guanxingge />
     case 'bookcase': return <BookCollection />
     case 'tools': return <Tools />

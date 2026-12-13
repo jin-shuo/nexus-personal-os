@@ -14,7 +14,8 @@ export interface GxgCard {
 export interface GxgThread {
   type: 'thread'
   title: string
-  lines: { tag: string; text: string }[]
+  /** text = 原始推断（含星宫依据）；plain = 白话结论，默认显示 */
+  lines: { tag: string; text: string; plain?: string }[]
   action: string
 }
 export interface GxgRule {
@@ -47,6 +48,8 @@ export interface GxgPage {
   title: string
   h1: string
   sub: string
+  /** 顶部元信息，按「标签 + 值」拆成小卡片；没有就退回 sub 纯文本 */
+  meta?: { label: string; value: string }[]
   crumb: string
   sections: GxgSection[]
   footer: string

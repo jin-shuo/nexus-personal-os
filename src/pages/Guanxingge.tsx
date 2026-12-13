@@ -12,9 +12,132 @@ const RICH = '[&_strong]:font-semibold [&_strong]:text-fg [&_em]:not-italic [&_e
 function Rich({ html, className }: { html: string; className?: string }) {
   return (
     <div
-      className={cn(RICH, 'text-[13px] leading-7 text-fg/85', className)}
+      className={cn(RICH, 'text-[13px] leading-[1.8] text-fg/85', className)}
       dangerouslySetInnerHTML={{ __html: html }}
     />
+  )
+}
+
+type TableBlock = Extract<GxgBlock, { type: 'table' }>
+
+/** '12-13 周日' → '12-13'：把表里的日期对上系统日期 */
+const rowDay = (s: string) => (String(s || '').match(/(\d{2}-\d{2})/) || [])[1] || ''
+/** 系统当天的 MM-DD */
+const todayMD = () => {
+  const d = new Date()
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** 今日速览：把两张逐日表里「今天」那一行摘到第一屏，不用再翻 22 行 */
+function DailyDigest({ feeling, taboo }: { feeling: TableBlock; taboo: TableBlock }) {
+  const dates = feeling.rows.map((r) => rowDay(r[0])).filter(Boolean)
+  const today = todayMD()
+  const [sel, setSel] = useState(dates.includes(today) ? today : dates[0] || '')
+  const inRange = dates.includes(today)
+  const fr = feeling.rows.find((r) => rowDay(r[0]) === sel) || []
+  const tr = taboo.rows.find((r) => rowDay(r[0]) === sel) || []
+  if (!dates.length) return null
+
+  const fields = (head: string[], row: string[], from = 0) =>
+    head.slice(from).map((h, i) => (
+      <div key={h} className="flex gap-2 text-[12px] leading-6">
+        <span className="w-14 shrink-0 text-muted">{h}</span>
+        <Rich html={row[i + from] || '—'} className="min-w-0 flex-1 text-[12px] leading-6" />
+      </div>
+    ))
+
+  return (
+    <div className="rounded-2xl border border-accent/20 bg-accent/[0.045] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/15 text-[11px] font-semibold text-accent">今</span>
+          <h3 className="text-sm font-semibold text-fg">今日速览</h3>
+          {inRange && <Badge className="bg-emerald-500/10 text-emerald-600">就在这几天</Badge>}
+        </div>
+        <select
+          value={sel}
+          onChange={(e) => setSel(e.target.value)}
+          aria-label="选择日期"
+          className="focus-ring rounded-lg border border-line/20 bg-fg/[0.05] px-2.5 py-1.5 text-[12px] text-fg"
+        >
+          {dates.map((d) => (
+            <option key={d} value={d}>{d}{d === today ? '（今天）' : ''}</option>
+          ))}
+        </select>
+      </div>
+      {!inRange && (
+        <p className="mt-2 text-[11px] leading-5 text-muted">
+          系统日期不在细分区间（{dates[0]} — {dates[dates.length - 1]}），当前显示 {sel}。可用上方下拉框切换。
+        </p>
+      )}
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="rounded-xl bg-fg/[0.03] p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-accent/80">感情 · {sel}</p>
+          <div className="mt-2.5 space-y-2">{fields(feeling.head, fr, 0)}</div>
+        </div>
+        <div className="rounded-xl bg-fg/[0.03] p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-accent/80">宜忌 · {sel}</p>
+          <div className="mt-2.5 space-y-2">{fields(taboo.head, tr, 0)}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 表格本体，普通表与折叠表共用 */
+function TableView({ block, highlight }: { block: TableBlock; highlight?: string }) {
+  return (
+    <div className="-mx-1 overflow-x-auto px-1">
+      <table
+        className="w-full border-collapse text-[12px]"
+        style={{ minWidth: Math.max(480, block.head.length * 130) }}
+      >
+        {block.head.length > 0 && (
+          <thead>
+            <tr className="border-b border-line/10 bg-fg/[0.04] text-left text-[11px] text-muted">
+              {block.head.map((h, i) => <th key={i} className="whitespace-nowrap px-3.5 py-2.5 font-semibold">{h}</th>)}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {block.rows.map((row, i) => (
+            <tr
+              key={i}
+              className={cn(
+                'border-b border-line/[0.06] align-top transition-colors last:border-0 hover:bg-fg/[0.025]',
+                highlight && rowDay(row[0]) === highlight && 'bg-accent/10 hover:bg-accent/[0.14]',
+              )}
+            >
+              {row.map((cell, j) => (
+                <td key={j} className={cn('px-3.5 py-2.5', j === 0 && 'font-medium text-fg')}><Rich html={cell} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** 长表默认收起，点开才渲染；选中日期那行会高亮 */
+function FoldableTable({ block, label, highlight }: { block: TableBlock; label: string; highlight?: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="rounded-xl border border-line/10 bg-fg/[0.02]">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="focus-ring flex w-full items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-[12px] text-muted transition hover:text-fg"
+      >
+        <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
+        <span className="min-w-0 flex-1">{label}</span>
+        <span className="shrink-0 text-[11px] text-muted/70">{block.rows.length} 行 · {open ? '收起' : '展开'}</span>
+      </button>
+      {open && (
+        <div className="border-t border-line/10 px-3.5 py-3">
+          <TableView block={block} highlight={highlight} />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -29,16 +152,20 @@ function CardView({ item, onTab }: { item: GxgCard; onTab: (key: string) => void
             {item.icon}
           </span>
         )}
+        {item.title && <h3 className="min-w-0 flex-1 text-sm font-semibold leading-6 text-fg">{item.title}</h3>}
         {item.tag && <Badge className="bg-accent/10 text-accent">{item.tag}</Badge>}
       </div>
-      {item.title && <h3 className="text-sm font-semibold leading-6 text-fg">{item.title}</h3>}
-      {item.paras.map((p, i) => <Rich key={i} html={p} className="mt-1" />)}
+      {item.paras.length > 0 && (
+        <div className="mt-1 space-y-2.5 border-t border-line/10 pt-3">
+          {item.paras.map((p, i) => <Rich key={i} html={p} className="text-[12px]" />)}
+        </div>
+      )}
       {item.dossiers.length > 0 && (
-        <div className="space-y-2.5 border-t border-line/10 pt-3">
+        <div className={cn('mt-1 space-y-1.5', item.paras.length === 0 && 'border-t border-line/10 pt-3')}>
           {item.dossiers.map((d, i) => (
-            <div key={i} className="flex gap-3">
-              <span className="w-12 shrink-0 text-[11px] leading-6 text-muted">{d.label}</span>
-              <Rich html={d.text} className="min-w-0 flex-1" />
+            <div key={i} className="flex gap-2.5 text-[12px] leading-6">
+              <span className="w-11 shrink-0 text-muted/90">{d.label}</span>
+              <Rich html={d.text} className="min-w-0 flex-1 text-[12px] leading-6" />
             </div>
           ))}
         </div>
@@ -50,7 +177,7 @@ function CardView({ item, onTab }: { item: GxgCard; onTab: (key: string) => void
   )
 
   const cls = cn(
-    'flex min-w-0 flex-col gap-2 rounded-2xl border border-line/10 bg-fg/[0.025] p-4 transition-colors',
+    'flex min-w-0 flex-col gap-2 rounded-2xl border border-line/10 bg-fg/[0.035] p-4 transition-colors sm:p-5',
     isEntry && 'cursor-pointer hover:border-accent/30 hover:bg-accent/[0.045]',
   )
   return isEntry ? (
@@ -61,16 +188,29 @@ function CardView({ item, onTab }: { item: GxgCard; onTab: (key: string) => void
 }
 
 function ThreadView({ block }: { block: Extract<GxgBlock, { type: 'thread' }> }) {
+  const [showRaw, setShowRaw] = useState(false)
+  const hasPlain = block.lines.some((l) => !!l.plain)
   return (
     <Card className="min-w-0 p-4">
-      {block.title && <h3 className="mb-3 text-sm font-semibold leading-6">{block.title}</h3>}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        {block.title && <h3 className="text-sm font-semibold leading-6">{block.title}</h3>}
+        {hasPlain && (
+          <button
+            onClick={() => setShowRaw((v) => !v)}
+            title={showRaw ? '切回白话结论' : '展开星宫推断依据'}
+            className="focus-ring shrink-0 rounded-md px-1.5 py-0.5 text-[10px] text-muted/70 transition hover:bg-fg/[0.06] hover:text-accent"
+          >
+            {showRaw ? '收起依据' : '看依据'}
+          </button>
+        )}
+      </div>
       <div className="space-y-1.5">
         {block.lines.map((line, i) => (
           <div key={i} className="flex gap-2 text-[12px] leading-6">
             {line.tag && (
               <span className="shrink-0 rounded-md bg-fg/[0.06] px-1.5 py-0.5 text-[10px] leading-5 text-muted">{line.tag}</span>
             )}
-            <Rich html={line.text} className="min-w-0 flex-1" />
+            <Rich html={showRaw || !line.plain ? line.text : line.plain} className="min-w-0 flex-1" />
           </div>
         ))}
       </div>
@@ -120,7 +260,7 @@ function BlockView({
           ? 'sm:grid-cols-2 lg:grid-cols-3'
           : 'sm:grid-cols-2'
       return (
-        <div className={cn('grid grid-cols-1 gap-3', cols)}>
+        <div className={cn('grid grid-cols-1 items-start gap-3', cols)}>
           {block.items.map((item, i) => (
             <BlockView
               key={i}
@@ -149,28 +289,7 @@ function BlockView({
         </div>
       )
     case 'table':
-      return (
-        <div className="-mx-1 overflow-x-auto px-1">
-          <table className="w-full min-w-[480px] border-collapse text-[12px]">
-            {block.head.length > 0 && (
-              <thead>
-                <tr className="border-b border-line/10 text-left text-[11px] text-muted">
-                  {block.head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}
-                </tr>
-              </thead>
-            )}
-            <tbody>
-              {block.rows.map((row, i) => (
-                <tr key={i} className="border-b border-line/[0.06] align-top last:border-0">
-                  {row.map((cell, j) => (
-                    <td key={j} className="px-3 py-2.5"><Rich html={cell} /></td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )
+      return <TableView block={block} />
     case 'palaces':
       return (
         <div className="space-y-2">
@@ -267,6 +386,15 @@ export default function Guanxingge() {
   const page = gxgPages.find((p) => p.key === tab) ?? gxgPages[0]
   const tabs = [...gxgPages.map((p) => ({ key: p.key, label: p.label })), { key: 'sanji', label: '倪师三纪' }]
 
+  // 吠陀占星的两张 22 行逐日表：摘到首屏做「今日速览」，原表改成折叠
+  const dailyFeeling = page.key === 'jyotish'
+    ? (page.sections[4]?.blocks.find((b) => b.type === 'table' && b.head.includes('当天天气')) as TableBlock | undefined)
+    : undefined
+  const dailyTaboo = page.key === 'jyotish'
+    ? (page.sections[5]?.blocks.find((b) => b.type === 'table' && b.head.includes('宜') && b.head.includes('忌')) as TableBlock | undefined)
+    : undefined
+  const md = todayMD()
+
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
@@ -299,33 +427,60 @@ export default function Guanxingge() {
           </div>
           <Star className="h-4 w-4 shrink-0 text-accent/50" />
         </div>
-        {page.sub && <Rich html={page.sub} className="mt-4 text-[13px]" />}
+        {page.meta && page.meta.length > 0 ? (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {page.meta.map((m, i) => (
+              <div key={i} className="flex min-w-0 items-baseline gap-2 rounded-lg bg-fg/[0.035] px-3 py-2">
+                <span className="shrink-0 text-[10px] font-semibold text-accent/80">{m.label}</span>
+                <span className="min-w-0 truncate text-[12px] text-fg/85" title={m.value}>{m.value}</span>
+              </div>
+            ))}
+          </div>
+        ) : page.sub ? (
+          <Rich html={page.sub} className="mt-4 text-[13px]" />
+        ) : null}
       </Card>
 
-      <div className="space-y-7">
+      {dailyFeeling && dailyTaboo && <DailyDigest feeling={dailyFeeling} taboo={dailyTaboo} />}
+
+      <div className="space-y-9">
         {page.sections.map((section, i) => (
           <section key={i} className="space-y-3.5">
             {(section.kicker || section.title || section.desc) && (
-              <div className="space-y-1.5">
+              <div>
                 {section.kicker && (
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent/70">{section.kicker}</p>
+                  <p className="mb-2 inline-flex rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">
+                    {section.kicker}
+                  </p>
                 )}
-                {section.title && <h2 className="text-base font-semibold tracking-tight">{section.title}</h2>}
-                {section.desc && <Rich html={section.desc} className="text-[12px] text-muted" />}
+                {section.title && <h2 className="text-[17px] font-semibold tracking-tight">{section.title}</h2>}
+                {section.desc && <Rich html={section.desc} className="mt-1.5 text-[12px] text-muted" />}
               </div>
             )}
             <div className="space-y-3">
-              {section.blocks.map((block, j) => (
-                <BlockView
-                  key={j}
-                  block={block}
-                  onTab={setTab}
-                  onZoom={setZoom}
-                  palaceKey={`${page.key}-${i}-${j}`}
-                  palaceOpen={palaceOpen}
-                  togglePalace={(key) => setPalaceOpen((s) => ({ ...s, [key]: !s[key] }))}
-                />
-              ))}
+              {section.blocks.map((block, j) => {
+                if (block === dailyFeeling) {
+                  return <FoldableTable key={j} block={block} label="展开 12 月逐日全表（感情）" highlight={md} />
+                }
+                if (block === dailyTaboo) {
+                  return <FoldableTable key={j} block={block} label="展开 12 月全域宜忌全表" highlight={md} />
+                }
+                // 32 行逐年大表同样收起，想查某一年再展开
+                if (page.key === 'jyotish' && block.type === 'table' && block.head[0] === '年份 · 岁') {
+                  return <FoldableTable key={j} block={block} label="展开 2027—2058 逐年走势全表" />
+                }
+                return (
+                  <BlockView
+                    key={j}
+                    block={block}
+                    onTab={setTab}
+                    onZoom={setZoom}
+                    palaceKey={`${page.key}-${i}-${j}`}
+                    palaceOpen={palaceOpen}
+                    togglePalace={(key) => setPalaceOpen((s) => ({ ...s, [key]: !s[key] }))}
+                  />
+                )
+              })}
             </div>
           </section>
         ))}

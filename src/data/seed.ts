@@ -610,7 +610,7 @@ AI 时代的个人分工原则：
       {
         id: uid(),
         title: 'NEXUS 数字操作系统',
-        description: '以人为中心的个人智能系统：总览、执行台、AI 实验室、抖音时间线、玄学知识库与藏书阁。',
+        description: '以人为中心的个人智能系统：总览、AI 实验室、抖音时间线、玄学知识库、藏书阁与工具箱。',
         status: 'active',
         progress: 65,
         createdAt: daysAgo(14) + 'T10:00:00.000Z',

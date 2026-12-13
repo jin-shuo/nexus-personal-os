@@ -35,6 +35,8 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const DB_CANDIDATES = [
   process.env.PT_DB,
   process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'ProcrastiTracker', 'db.PT'),
+  // 本机实际位置：PT 允许自定义数据库目录，用户选了 Roaming 下的 procrastitrackerdbs
+  process.env.APPDATA && path.join(process.env.APPDATA, 'procrastitrackerdbs', 'db.PT'),
   process.env.APPDATA && path.join(process.env.APPDATA, 'ProcrastiTracker', 'db.PT'),
   'C:/Program Files (x86)/ProcrastiTracker/db.PT',
   'C:/Program Files/ProcrastiTracker/db.PT',
@@ -53,6 +55,8 @@ export function syncProcrastiTracker({
   root = ROOT,
   db = null,
   dst = path.join(root, 'src', 'data', 'screentime', 'days.json'),
+  mirrorDir = process.env.NEXUS_SCREENTIME_MIRROR ||
+    'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/nexus-data/screentime',
   scrubber = makeScrubber(loadPrivacyRules(root)),
   keepDays = 400,
   topApps = 12,
@@ -66,6 +70,7 @@ export function syncProcrastiTracker({
     changed: false,
     version: 0,
     db: '',
+    mirror: false,
   }
 
   const file = db || findDatabase()
@@ -106,6 +111,21 @@ export function syncProcrastiTracker({
   stats.days = days.length
   stats.latest = days.at(-1)?.date || ''
   stats.changed = !!(stats.added || stats.updated)
+
+  // 再镜像一份到 exe 的本地数据目录 —— 桌面版开窗时直接读它，不用重新打包。
+  // 与抖音同一套模式：打包进程序的只是兜底快照，日常更新靠这个文件。
+  if (mirrorDir) {
+    try {
+      const to = path.join(mirrorDir, 'days.json')
+      if (!fs.existsSync(to) || fs.readFileSync(to, 'utf8') !== out) {
+        fs.mkdirSync(mirrorDir, { recursive: true })
+        fs.writeFileSync(to, out, 'utf8')
+      }
+      stats.mirror = true
+    } catch (e) {
+      console.warn(`电脑用时镜像失败（exe 会继续用旧数据）：${e.message}`)
+    }
+  }
   return stats
 }
 
@@ -114,7 +134,7 @@ function report(s) {
   console.log(
     `电脑用时同步完成：${s.days} 天，${
       s.added ? '新建' : s.updated ? '已更新' : '无变化'
-    }，最新 ${s.latest || '无'}（PT v${s.version}）`,
+    }，最新 ${s.latest || '无'}（PT v${s.version}）${s.mirror ? '，已镜像到 exe 数据目录' : ''}`,
   )
 }
 

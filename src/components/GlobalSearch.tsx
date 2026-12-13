@@ -5,7 +5,7 @@ import {
   Bot, Sparkles, FlaskConical, Search, CornerDownLeft, Cpu, Video,
   ClipboardList, Target, FolderKanban,
 } from 'lucide-react'
-import { useAppStore, type ExecutionTab, type Page } from '@/store/app'
+import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
 import { excerpt, fmtDateShort, relativeTime } from '@/lib/utils'
 import { douyinDays } from '@/lib/douyin'
@@ -19,20 +19,19 @@ interface SearchEntry {
   title: string
   sub: string
   page: Page
-  executionTab?: ExecutionTab
   updatedAt: string
 }
 
 function buildIndex(): SearchEntry[] {
   const d = useDataStore.getState()
   const entries: SearchEntry[] = []
-  // 执行台：任务、目标、项目
+  // 执行台已下线：任务 / 目标 / 项目仍然可搜，落到总览（点开后就地编辑）
   for (const t of d.tasks) {
     if (t.done) continue
     entries.push({
       id: `task-${t.id}`, type: '任务', icon: <ClipboardList className="h-4 w-4" />,
       title: t.title, sub: [t.dueDate ? `截止 ${t.dueDate}` : '未排期', t.note].filter(Boolean).join(' · '),
-      page: 'execution', executionTab: 'tasks', updatedAt: t.createdAt,
+      page: 'overview', updatedAt: t.createdAt,
     })
   }
   for (const g of d.goals) {
@@ -40,14 +39,14 @@ function buildIndex(): SearchEntry[] {
     entries.push({
       id: `goal-${g.id}`, type: '目标', icon: <Target className="h-4 w-4" />,
       title: g.title, sub: `${g.progress}% · ${g.description || '长期目标'}`,
-      page: 'execution', executionTab: 'goals', updatedAt: g.createdAt,
+      page: 'overview', updatedAt: g.createdAt,
     })
   }
   for (const p of d.projects) {
     entries.push({
       id: `project-${p.id}`, type: '项目', icon: <FolderKanban className="h-4 w-4" />,
       title: p.title, sub: `${p.progress}% · ${p.description || '项目'}`,
-      page: 'execution', executionTab: 'projects', updatedAt: p.updatedAt,
+      page: 'overview', updatedAt: p.updatedAt,
     })
   }
   for (const p of d.prompts) {
@@ -102,7 +101,6 @@ export function GlobalSearch() {
   const open = useAppStore((s) => s.searchOpen)
   const setOpen = useAppStore((s) => s.setSearchOpen)
   const setPage = useAppStore((s) => s.setPage)
-  const requestExecutionTab = useAppStore((s) => s.requestExecutionTab)
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
 
@@ -146,7 +144,6 @@ export function GlobalSearch() {
   }, [open])
 
   const go = (entry: SearchEntry) => {
-    if (entry.executionTab) requestExecutionTab(entry.executionTab)
     setPage(entry.page)
     setOpen(false)
   }

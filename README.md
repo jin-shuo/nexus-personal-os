@@ -4,8 +4,8 @@
 收进同一个入口。前端是纯静态的 React 应用，数据在构建时由本地脚本从各种源头同步进来，
 站点本身只读，不需要后端。
 
-> 这里是一个**代码仓库**。日记、注意力账本、书签、姓名脱敏词典、课程语料都属于个人数据，
-> 不随仓库分发，见下方「数据与隐私」。
+> 这里是一个**代码仓库**。日记、注意力账本、书签、姓名脱敏词典、课程语料、
+> 玄学命理正文（含吠陀占星逐日感情）都属于个人数据，不随仓库分发，见下方「数据与隐私」。
 
 ---
 
@@ -15,14 +15,14 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 总览 Overview | 聚焦页：今日任务、今日焦点、持续推进、五空间入口 |
-| 执行台 Execution | 完整管理页：任务 / 目标 / 项目三个页签，按日期与状态筛选 |
+| 总览 Overview | 聚焦页兼管理入口：今日任务（行内编辑 / 删除 / 完成可撤销）、今日焦点、持续推进、全部任务弹窗、五空间入口 |
 | AI 实验室 AILab | 用过的 AI 履历（接入方式 / 流程 / 踩坑）、Agent、Prompt、实验记录 |
 | 抖音时间线 Douyin | 注意力账本：每日聚合指标、七层分布、48 格热力、当日明细、深度吸收内嵌模块 |
-| 玄学知识库 Guanxingge | 相术 / 命理知识库（手相九宫、面相识人、星盘、紫微）与课程笔记 |
+| 电脑用时 ScreenTime | ProcrastiTracker 的本地投影：每日活跃/半空闲、程序排行、时间投向、历史明细；只到程序名这一层，窗口标题不落盘，**仅桌面版可见** |
+| 玄学知识库 Guanxingge | 相术 / 命理知识库（手相九宫、面相识人、星盘、紫微、吠陀占星）与课程笔记 |
 | 藏书阁 BookCollection | 书架、阅读状态、分类与读书笔记 |
 | 每日归档 Archive | Obsidian 日记的只读投影，**仅桌面版可见**（网页版不加载，避免日记上公网） |
-| 工具箱 Tools | 自制工具索引 + 浏览器书签 |
+| 工具箱 Tools | 真实可用的本地文本工具（字数统计 / 清洗 / JSON / Base64，结果可复制下载）+ 可增删改的常用站点 |
 | 设置 Settings | 数据导入导出、备份回滚、目录设置、主题 |
 
 ## 两种形态
@@ -69,10 +69,16 @@ node node_modules/vite/bin/vite.js build        # 产物在 dist/
 | --- | --- | --- |
 | `src/data/diary/*.md` | Obsidian 每日归档目录 | `scripts/sync-archive.mjs` |
 | `src/data/douyin/days.json`、`items/`、`deep.json`、`public/douyin/` | 注意力账本 `data/daily/*.json` | `scripts/sync-douyin.mjs` |
+| `src/data/douyin-insights/` | 逐日视频主旨解析 | `scripts/merge-douyin-insights.mjs` |
 | `src/data/bookmarks.json` | 浏览器书签文件 | `scripts/sync-bookmarks.mjs` |
 | `src/data/privacy-rules.json` | 手写脱敏词典 | 复制 `privacy-rules.example.json` 自行填写 |
 | `public/sanji/corpus.json` | 本地《倪师三纪》笔记库 | `scripts/build-sanji.mjs` |
 | `src/data/screentime/` | ProcrastiTracker 本机数据库 | `scripts/sync-procrastitracker.mjs` |
+| `src/data/gxg/pages.json` | 本地玄学资料（含个人命理、逐日感情） | 从 `pages.example.json` 起手自行填写 |
+
+玄学知识库的正文里包含出生地、财务与逐日感情等私人推演，因此公开仓库只保留一份空占位。
+`scripts/init-local-data.mjs` 会在新环境里自动按 example 补一份，保证构建通过；
+本地有真实数据时不覆盖。
 
 两个源目录都支持环境变量覆盖，默认值指向作者本机：
 
@@ -108,11 +114,11 @@ scripts/            同步与生成脚本（Node，零外部依赖）
   lib/privacy.mjs   脱敏实现，归档与账本共用
   sync-site.mjs     每日同步唯一入口
 src/
-  components/       UI 组件（layout / ui / 全局搜索 / 快速创建）
+  components/       UI 组件（layout / ui / dialogs / 全局搜索 / 快速创建）
   data/             静态数据与脱敏规则（个人数据不入库）
-  lib/              纯逻辑：存储、备份、归档投影、账本解析、Markdown 渲染
-  pages/            页面（总览 / 执行台 / AI / 抖音 / 玄学 / 藏书阁 / 归档 / 工具箱 / 设置）
-  store/            Zustand store（app / data / toast）
+  lib/              纯逻辑：存储、备份、归档投影、账本解析、电脑用时、文本工具、Markdown 渲染
+  pages/            页面（总览 / AI / 抖音 / 电脑用时 / 玄学 / 藏书阁 / 归档 / 工具箱 / 设置）
+  store/            Zustand store（app / data / links / toast）
   types/            全局类型
 ```
 

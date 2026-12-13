@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Bot, Video, Sparkles, BookMarked,
   Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
-  ClipboardList, AlertCircle, ChevronRight, Wrench, CalendarRange,
+  ClipboardList, AlertCircle, ChevronRight, Wrench, CalendarRange, MonitorSmartphone,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
@@ -22,10 +22,10 @@ interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'overview', label: '总览', en: 'Overview', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
-  { key: 'execution', label: '执行台', en: 'Execution', icon: <ClipboardList className="h-[18px] w-[18px]" /> },
   { key: 'archive', label: '每日归档', en: 'Daily Archive', icon: <CalendarRange className="h-[18px] w-[18px]" /> },
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
+  { key: 'screentime', label: '电脑用时', en: 'Screen Time', icon: <MonitorSmartphone className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
   { key: 'bookcase', label: '藏书阁', en: 'Bookcase', icon: <BookMarked className="h-[18px] w-[18px]" /> },
   { key: 'tools', label: '工具箱', en: 'Tools', icon: <Wrench className="h-[18px] w-[18px]" /> },
@@ -35,8 +35,15 @@ export const NAV_ITEMS: NavItem[] = [
  * 侧栏可见项。每日归档里是日记正文（已脱敏，但仍是私密内容），
  * 只在桌面版（app://nexus，本机）出现；网页版即使带 sharecode 也不该把这几十篇推到公网。
  */
+/**
+ * 桌面版专属的页面：归档是日记正文，电脑用时是作息与程序使用习惯，
+ * 都不该跟着网页版公开（网页版即使有 sharecode 也只是一条链接）。
+ * 网页版里这两项直接不出现在导航，页面本身也不可达。
+ */
+const DESKTOP_ONLY: Page[] = ['archive', 'screentime']
+
 const NAV_VISIBLE = NAV_ITEMS.filter(
-  (item) => item.key !== 'archive' || (typeof window !== 'undefined' && !!window.nexusDesktop),
+  (item) => !DESKTOP_ONLY.includes(item.key) || (typeof window !== 'undefined' && !!window.nexusDesktop),
 )
 
 const BOTTOM_ITEMS: NavItem[] = [

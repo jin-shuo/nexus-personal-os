@@ -35,6 +35,16 @@ const PLAN = [
     '姓名/事件脱敏词典（含真实姓名，只能本地保留）',
   ],
   [
+    'src/data/gxg/pages.json',
+    null, // 从 pages.example.json 复制
+    '玄学知识库正文（含个人命理与逐日感情，从本地资料生成；公开仓库只有占位）',
+  ],
+  [
+    'src/data/screentime/days.json',
+    '[]\n',
+    '电脑用时聚合（跑 scripts/sync-procrastitracker.mjs 从 PT 数据库生成）',
+  ],
+  [
     'src/data/bookmarks.json',
     null,
     '浏览器书签（跑 scripts/sync-bookmarks.mjs 生成）',

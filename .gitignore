@@ -5,6 +5,16 @@ dist/
 
 # 桌面版打包产物（安装包 100MB+，不进仓库）
 release/
+release2/
+release3/
+release4/
+release5/
+release6/
+
+# 玄学知识库正文：含个人命理与逐日感情，公开仓库只有 example 占位
+src/data/gxg/pages.json
+# 生成脚本把私人资料写死在代码里（出生地、财务、逐日感情），只留本地
+scripts/gxg-add-jyotish.mjs
 
 # 损坏仓库的本地备份（2026-12-12 对象库损坏时留的现场，不进仓库）
 .git.broken-*/
@@ -27,6 +37,8 @@ src/data/diary/
 src/data/douyin/days.json
 src/data/douyin/items/
 src/data/douyin/deep.json
+# 逐日视频主旨解析：含本机观看内容，同样不入库
+src/data/douyin-insights/
 public/douyin/
 
 # 电脑用时（ProcrastiTracker）按天聚合，含本机应用名与使用时长

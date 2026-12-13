@@ -149,8 +149,13 @@ export function parsePtBuffer(bytes) {
   const version = r.i32()
   if (version < 5) throw new Error(`PT 数据库版本 v${version} 过旧，只支持 v5 及以上`)
   if (version >= 6) {
-    const magic = r.magic4()
-    if (magic !== 'PTFF') throw new Error(`不是 PT 数据库（magic=${JSON.stringify(magic)}）`)
+    // file_format.txt 写的是 `int magic (== 'PTFF' on x86)` —— 多字符常量在 x86 上
+    // 按小端落盘，字节顺序其实是 F F T P。按整数比对才可靠，按 4 个字符拼接
+    // 会得到 "FFTP" 而误判（2026-12-12 实测 v14 库就这样）。
+    const magic = r.i32()
+    if (magic !== 0x50544646 && magic !== 0x46544650) {
+      throw new Error(`不是 PT 数据库（magic=0x${(magic >>> 0).toString(16)}）`)
+    }
   }
 
   const numtags = r.i32()

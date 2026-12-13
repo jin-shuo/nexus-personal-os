@@ -36,6 +36,13 @@ const DEFAULT_ARCHIVE_DIR =
 const DEFAULT_DOUYIN_DIR =
   'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/nexus-data/douyin'
 
+/**
+ * 电脑用时目录：由 scripts/sync-procrastitracker.mjs 每日镜像写入（days.json）。
+ * 与抖音同一套模式 —— 打包进程序的只是兜底快照，日常靠这个文件更新。
+ */
+const DEFAULT_SCREENTIME_DIR =
+  'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/nexus-data/screentime'
+
 function readJson(file, fallback) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -59,6 +66,10 @@ function archiveDir() {
 
 function douyinDir() {
   return readJson(CONFIG_FILE(), {}).douyinDir || DEFAULT_DOUYIN_DIR
+}
+
+function screentimeDir() {
+  return readJson(CONFIG_FILE(), {}).screentimeDir || DEFAULT_SCREENTIME_DIR
 }
 
 /* ---------------- app:// 协议 ---------------- */
@@ -323,6 +334,26 @@ function readDouyinMeta() {
   }
 }
 
+/**
+ * 电脑用时：单一 days.json，一天约 1KB，启动时一次读完即可。
+ * 目录或文件缺失时返回 ok:false，前端自动回落到打包时内联的快照。
+ */
+function readScreentime() {
+  const dir = screentimeDir()
+  try {
+    const file = path.join(dir, 'days.json')
+    if (!fs.existsSync(file)) {
+      return { ok: false, dir, days: [], error: `电脑用时目录缺少 days.json：${dir}` }
+    }
+    const days = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (!Array.isArray(days)) return { ok: false, dir, days: [], error: 'days.json 不是数组' }
+    const dates = days.map((d) => d && d.date).filter(Boolean).sort()
+    return { ok: true, dir, days, count: days.length, latest: dates.at(-1) || '' }
+  } catch (e) {
+    return { ok: false, dir, days: [], error: e.message }
+  }
+}
+
 function readDouyinItems(date) {
   const dir = douyinDir()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? ''))) {
@@ -414,6 +445,13 @@ function setupIpc() {
   ipcMain.handle('nexus:douyin:items', (_event, date) => readDouyinItems(date))
   ipcMain.handle('nexus:douyin:dir', () => ({ dir: douyinDir() }))
 
+  // 电脑用时：同样启动预取，单文件无需按天取
+  ipcMain.handle('nexus:screentime:meta', () => readScreentime())
+  ipcMain.on('nexus:screentime:meta-sync', (event) => {
+    event.returnValue = readScreentime()
+  })
+  ipcMain.handle('nexus:screentime:dir', () => ({ dir: screentimeDir() }))
+
   ipcMain.handle('nexus:douyin:pick-dir', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -433,6 +471,7 @@ function setupIpc() {
     userData: app.getPath('userData'),
     archiveDir: archiveDir(),
     douyinDir: douyinDir(),
+    screentimeDir: screentimeDir(),
     dist: DIST,
     electron: process.versions.electron,
     chrome: process.versions.chrome,

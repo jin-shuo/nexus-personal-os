@@ -23,6 +23,16 @@ export interface DouyinBundle {
   error?: string
 }
 
+/** 电脑用时（days.json 单文件），启动即取 */
+export interface ScreentimeBundle {
+  ok?: boolean
+  dir?: string
+  days?: unknown[]
+  count?: number
+  latest?: string
+  error?: string
+}
+
 export interface NexusDesktopBridge {
   isDesktop: true
   versions: { electron: string; chrome: string; node: string }
@@ -37,6 +47,10 @@ export interface NexusDesktopBridge {
   douyinDir: () => Promise<{ dir: string }>
   pickDouyinDir: () => Promise<{ ok: boolean; dir?: string; canceled?: boolean; meta?: DouyinBundle }>
   reloadDouyin: () => Promise<DouyinBundle>
+  /** preload 在页面脚本前预取的电脑用时 */
+  screentimeBundle: ScreentimeBundle
+  reloadScreentime: () => Promise<ScreentimeBundle>
+  screentimeDir: () => Promise<{ dir: string }>
   saveBackup: (text: string, defaultName: string) => Promise<{
     ok: boolean; path?: string; canceled?: boolean; error?: string
   }>
@@ -44,7 +58,7 @@ export interface NexusDesktopBridge {
     ok: boolean; path?: string; text?: string; size?: number; canceled?: boolean; error?: string
   }>
   appInfo: () => Promise<{
-    version: string; userData: string; archiveDir: string; douyinDir: string
+    version: string; userData: string; archiveDir: string; douyinDir: string; screentimeDir: string
     dist: string; electron: string; chrome: string
   }>
   openUserData: () => Promise<void>

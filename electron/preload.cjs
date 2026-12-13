@@ -25,6 +25,14 @@ try {
   console.error('[preload] 抖音账本预取失败', e && e.message)
 }
 
+/** 电脑用时（days.json，一年约 400KB）同样预取 —— 单文件，不需要按天取 */
+let screentimeBundle = { ok: false, days: [] }
+try {
+  screentimeBundle = ipcRenderer.sendSync('nexus:screentime:meta-sync') || screentimeBundle
+} catch (e) {
+  console.error('[preload] 电脑用时预取失败', e && e.message)
+}
+
 contextBridge.exposeInMainWorld('nexusDesktop', {
   isDesktop: true,
   versions: {
@@ -49,6 +57,10 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   douyinDir: () => ipcRenderer.invoke('nexus:douyin:dir'),
   pickDouyinDir: () => ipcRenderer.invoke('nexus:douyin:pick-dir'),
   reloadDouyin: () => ipcRenderer.invoke('nexus:douyin:meta'),
+  /** 启动时预取的电脑用时 */
+  screentimeBundle,
+  reloadScreentime: () => ipcRenderer.invoke('nexus:screentime:meta'),
+  screentimeDir: () => ipcRenderer.invoke('nexus:screentime:dir'),
   /** 备份：系统「另存为」/「打开」对话框 */
   saveBackup: (text, defaultName) => ipcRenderer.invoke('nexus:backup:save', { text, defaultName }),
   openBackup: () => ipcRenderer.invoke('nexus:backup:open'),
