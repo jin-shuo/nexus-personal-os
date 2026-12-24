@@ -2,26 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+ * 视觉令牌来自 meta/astryx 官方 @astryxdesign/theme-matcha@0.7.34
+ * 官方 theme.css 提供 --color-* / --radius-* / --font-family-* 等变量；
+ * 这里把它们转成 Tailwind 需要的 "R G B" 三通道格式，
+ * 使 bg-accent/10、border-line/10 等透明度组合照常生效。
+ * 玻璃参数与材质完全保留，只把高光与光晕浸润成抹茶色系。
+ * ============================================================ */
 :root {
-  --bg: 245 246 248;
-  --fg: 23 23 23;
-  --muted: 119 125 135;
-  --accent: 52 120 246;
-  --card: 255 255 255;
-  --line: 23 23 23;
-  --danger: 229 72 77;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 28px rgba(0, 0, 0, 0.06);
+  --bg: 240 240 224;            /* --color-background-body  #f0f0e0 */
+  --fg: 62 72 29;               /* --color-text-primary     #3e481d */
+  --muted: 90 107 42;           /* --color-text-secondary   #5a6b2a */
+  --accent: 62 72 29;           /* --color-accent           #3e481d */
+  --card: 255 255 255;          /* --color-background-card  #ffffff */
+  --line: 62 72 29;             /* border-line/10 ≈ #dce3ce = --color-border */
+  --danger: 204 0 0;            /* --color-text-error       #cc0000 */
+  --shadow: 0 2px 4px #3e481d0d, 0 4px 8px #3e481d1a; /* --shadow-low */
 }
 
 .dark {
-  --bg: 17 19 24;
-  --fg: 245 245 247;
-  --muted: 156 163 175;
-  --accent: 110 168 255;
-  --card: 27 31 38;
-  --line: 245 245 247;
-  --danger: 255 105 109;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 32px rgba(0, 0, 0, 0.35);
+  --bg: 18 20 14;               /* --color-background-body  #12140e */
+  --fg: 192 203 169;            /* --color-text-primary     #c0cba9 */
+  --muted: 148 164 104;         /* --color-icon-secondary   #94a468 */
+  --accent: 192 203 169;        /* --color-accent           #c0cba9 */
+  --card: 30 32 22;             /* --color-background-card  #1e2016 */
+  --line: 192 203 169;          /* border-line/10 ≈ #c0cba91a = --color-border */
+  --danger: 255 92 92;          /* --color-text-error       #ff5c5c */
+  --shadow: 0 4px 6px #0000001a, 0 12px 24px #00000026; /* --shadow-high */
 }
 
 html {
@@ -42,9 +49,9 @@ body {
 }
 
 @layer components {
-  /* 卡片基础表面（不做模糊，保持性能） */
+  /* 卡片基础表面（不做模糊，保持性能）；圆角取 Astryx --radius-container */
   .card-surface {
-    @apply rounded-2xl border border-line/10 bg-card/70;
+    @apply rounded-[var(--radius-container)] border border-line/10 bg-card/70;
     box-shadow: var(--shadow);
   }
   /* 玻璃模糊仅用于悬浮层：侧边栏、顶栏、弹窗 */
@@ -116,10 +123,10 @@ body {
   bottom: -180px;
   background: radial-gradient(
     circle at 50% 50%,
-    rgb(168 120 255 / 0.5) 0%,
-    rgb(168 120 255 / 0.27) 32%,
-    rgb(168 120 255 / 0.09) 56%,
-    rgb(168 120 255 / 0) 74%
+    rgb(170 190 92 / 0.46) 0%,
+    rgb(170 190 92 / 0.24) 32%,
+    rgb(170 190 92 / 0.08) 56%,
+    rgb(170 190 92 / 0) 74%
   );
 }
 
@@ -138,9 +145,9 @@ body {
   background:
     linear-gradient(
       180deg,
-      rgb(255 255 255 / 0.26) 0%,
-      rgb(255 255 255 / 0.08) 46%,
-      rgb(255 255 255 / 0.02) 100%
+      rgb(252 255 240 / 0.28) 0%,
+      rgb(252 255 240 / 0.08) 46%,
+      rgb(252 255 240 / 0.02) 100%
     ),
     rgb(var(--card) / 0.32);
   backdrop-filter: blur(10px) saturate(150%);
@@ -159,7 +166,7 @@ body {
   inset: 1px 1px auto 1px;
   height: 52%;
   border-radius: 10px 10px 46% 46% / 10px 10px 100% 100%;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0));
+  background: linear-gradient(180deg, rgb(252 255 240 / 0.32), rgb(252 255 240 / 0));
   opacity: 0.85;
   pointer-events: none;
 }
@@ -174,9 +181,9 @@ body {
   background:
     linear-gradient(
       180deg,
-      rgb(255 255 255 / 0.1) 0%,
-      rgb(255 255 255 / 0.035) 46%,
-      rgb(255 255 255 / 0.01) 100%
+      rgb(240 246 214 / 0.12) 0%,
+      rgb(240 246 214 / 0.04) 46%,
+      rgb(240 246 214 / 0.01) 100%
     ),
     rgb(var(--card) / 0.46);
   box-shadow:
@@ -185,7 +192,7 @@ body {
     0 8px 24px rgb(0 0 0 / 0.26);
 }
 .dark .glass-lite::after {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0));
+  background: linear-gradient(180deg, rgb(240 246 214 / 0.18), rgb(240 246 214 / 0));
   opacity: 0.7;
 }
 
@@ -214,10 +221,10 @@ body {
   background:
     linear-gradient(
       158deg,
-      rgb(255 255 255 / 0.30) 0%,
-      rgb(255 255 255 / 0.08) 30%,
-      rgb(255 255 255 / 0.02) 56%,
-      rgb(255 255 255 / 0.18) 100%
+      rgb(252 255 240 / 0.32) 0%,
+      rgb(252 255 240 / 0.08) 30%,
+      rgb(252 255 240 / 0.02) 56%,
+      rgb(240 246 214 / 0.20) 100%
     ),
     rgb(var(--card) / 0.24);
   backdrop-filter: blur(18px) saturate(200%) brightness(1.08) contrast(1.04);
@@ -229,7 +236,7 @@ body {
     inset 0 -24px 36px -28px rgb(0 0 0 / 0.30),
     /* 外轮廓 + 一圈白色环境光，让面板从模糊背景里"浮"出来 */
     0 0 0 0.5px rgb(0 0 0 / 0.06),
-    0 0 44px -6px rgb(255 255 255 / 0.38),
+    0 0 44px -6px rgb(240 246 214 / 0.42),
     0 30px 80px -20px rgb(0 0 0 / 0.36),
     0 10px 26px -12px rgb(0 0 0 / 0.18);
 }
@@ -259,9 +266,9 @@ body {
   z-index: 0;
   background: linear-gradient(
     180deg,
-    rgb(255 255 255 / 0.28) 0%,
-    rgb(255 255 255 / 0.09) 52%,
-    rgb(255 255 255 / 0) 100%
+    rgb(252 255 240 / 0.30) 0%,
+    rgb(252 255 240 / 0.09) 52%,
+    rgb(252 255 240 / 0) 100%
   );
   mix-blend-mode: screen;
 }
@@ -274,9 +281,9 @@ body {
   z-index: 0;
   background: radial-gradient(
     260px circle at var(--mx, 50%) var(--my, 0%),
-    rgb(255 255 255 / 0.50) 0%,
-    rgb(255 255 255 / 0.16) 38%,
-    rgb(255 255 255 / 0) 68%
+    rgb(252 255 240 / 0.52) 0%,
+    rgb(252 255 240 / 0.16) 38%,
+    rgb(252 255 240 / 0) 68%
   );
   opacity: var(--sheen, 0);
   transition: opacity 0.35s ease;
@@ -287,10 +294,10 @@ body {
   background:
     linear-gradient(
       158deg,
-      rgb(255 255 255 / 0.16) 0%,
-      rgb(255 255 255 / 0.05) 36%,
-      rgb(255 255 255 / 0.02) 60%,
-      rgb(255 255 255 / 0.08) 100%
+      rgb(240 246 214 / 0.16) 0%,
+      rgb(240 246 214 / 0.05) 36%,
+      rgb(240 246 214 / 0.02) 60%,
+      rgb(240 246 214 / 0.09) 100%
     ),
     rgb(var(--card) / 0.50);
   backdrop-filter: blur(26px) saturate(170%) brightness(1.02);
@@ -304,14 +311,14 @@ body {
     0 8px 22px -10px rgb(0 0 0 / 0.40);
 }
 .dark .glass-panel::after {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, rgb(255 255 255 / 0) 100%);
+  background: linear-gradient(180deg, rgb(240 246 214 / 0.18) 0%, rgb(240 246 214 / 0) 100%);
 }
 .dark .glass-sheen {
   background: radial-gradient(
     260px circle at var(--mx, 50%) var(--my, 0%),
-    rgb(255 255 255 / 0.26) 0%,
-    rgb(255 255 255 / 0.08) 40%,
-    rgb(255 255 255 / 0) 66%
+    rgb(240 246 214 / 0.26) 0%,
+    rgb(240 246 214 / 0.08) 40%,
+    rgb(240 246 214 / 0) 66%
   );
 }
 /* 浏览器不支持 backdrop-filter 时退回实色，避免面板变成半透白糊在内容上 */

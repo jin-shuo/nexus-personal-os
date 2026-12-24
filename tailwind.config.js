@@ -14,14 +14,18 @@ export default {
         danger: 'rgb(var(--danger) / <alpha-value>)',
       },
       fontFamily: {
+        // 正文用 Astryx Matcha 的 DM Sans（主题包内置离线 woff2），中文回退系统字体
         sans: [
-          'Inter',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'SF Pro Text',
-          'PingFang SC',
-          'Hiragino Sans GB',
-          'Microsoft YaHei',
+          'var(--font-family-body)',
+          '"PingFang SC"',
+          '"Hiragino Sans GB"',
+          '"Microsoft YaHei"',
+          'sans-serif',
+        ],
+        display: [
+          'var(--font-family-heading)',
+          '"PingFang SC"',
+          '"Microsoft YaHei"',
           'sans-serif',
         ],
       },

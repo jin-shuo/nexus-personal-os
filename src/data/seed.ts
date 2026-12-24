@@ -292,64 +292,6 @@ export function createSeedModels(): AIModel[] {
       updatedAt: now,
     },
 
-    /* ---------------- 评估过未主力 ---------------- */
-    {
-      id: uid(),
-      name: '扣子 Coze / Dify / 腾讯元器',
-      vendor: '零代码平台',
-      status: 'evaluated',
-      description: '三个零代码 Agent 搭建平台，拖节点就能拼出工作流。',
-      usage: '评估过一阵，没作为主力：同类需求直接用阿里云百炼的「智能体应用」，账号现成、迁移成本低。',
-      flow: [
-        '注册平台',
-        '拖节点搭一个最小工作流',
-        '对比接入成本与可迁移性',
-        '结论：优先百炼智能体应用',
-      ],
-      pitfalls: [
-        '额度与能力绑在平台里，工作流迁移成本高',
-        '平台越多维护成本越高，同类只留一个',
-      ],
-      tags: ['零代码', 'Agent 搭建', '评估'],
-      local: false,
-      updatedAt: now,
-    },
-    {
-      id: uid(),
-      name: 'Qoder CN / JoyCode',
-      vendor: '阿里 / 京东',
-      status: 'evaluated',
-      description: '两款国产 AI 编程客户端，补全和 Agent 模式都能用。',
-      usage: 'Qoder 的补全无限量、Quest 模式最强；JoyCode 作为备选。',
-      flow: [
-        '装进 IDE 当补全用',
-        '复杂任务切 Quest 模式',
-        '积分不够时回退普通补全',
-      ],
-      pitfalls: [
-        '额度绑死在客户端内，接不进统一入口（WorkBuddy、端砚都收不了）',
-        '300 积分只够跑 2-4 个任务，重活别指望它',
-      ],
-      tags: ['编程', 'IDE 插件', '额度受限'],
-      local: false,
-      updatedAt: now,
-    },
-    {
-      id: uid(),
-      name: '文心一言（ERNIE 5.1）',
-      vendor: '百度',
-      status: 'evaluated',
-      description: '百度的通用对话模型，目前只在知识笔记层面了解，没有接进工作流。',
-      usage: '查资料时对照一下中文语境的回答；WorkBuddy 里也没接，要用得手动加。',
-      flow: [
-        '网页端直接问',
-        '结论只作参考，不进正式流程',
-      ],
-      pitfalls: ['WorkBuddy 默认模型列表不含文心，需要自己手动接'],
-      tags: ['对话', '知识笔记', '未接入'],
-      local: false,
-      updatedAt: now,
-    },
   ]
 }
 

@@ -13,6 +13,7 @@ import BookCollection from '@/pages/BookCollection'
 import Tools from '@/pages/Tools'
 import SettingsPage from '@/pages/Settings'
 import About from '@/pages/About'
+import CustomPage from '@/pages/CustomPage'
 
 // 纯函数，接收 page 作为参数。
 // 原实现在普通函数里调用 useAppStore(s => s.page)（违反 hooks 规则，
@@ -29,8 +30,8 @@ function renderPage(page: Page) {
     case 'tools': return <Tools />
     case 'settings': return <SettingsPage />
     case 'about': return <About />
-    // 兜底：生活空间已下线，旧版本持久化或手动输入未知路由时不至于白屏
-    default: return <Overview />
+    // 自定义模块：用户在设置里自己加的页签
+    default: return page.startsWith('custom-') ? <CustomPage pageKey={page} /> : <Overview />
   }
 }
 
@@ -38,7 +39,10 @@ export default function App() {
   const theme = useAppStore((s) => s.theme)
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
+    const root = document.documentElement
+    root.classList.toggle('dark', theme === 'dark')
+    // Astryx 主题用 light-dark() + html[data-theme] 决定明暗令牌
+    root.dataset.theme = theme
   }, [theme])
 
   useEffect(() => {

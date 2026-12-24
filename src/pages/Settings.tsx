@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/primitives'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { Avatar } from '@/components/ui/avatar'
+import { DiyPanel } from '@/components/DiyPanel'
 import { cn, clamp } from '@/lib/utils'
 
 /** 预设头像：内联 SVG data URI，不额外产生网络请求，也不占多少 localStorage */
@@ -64,6 +65,7 @@ export default function SettingsPage() {
       <ProfileSection />
       <AppearanceSection />
       <LearningSection />
+      <DiyPanel />
       <DataSection />
       <ShortcutsSection />
     </div>
@@ -159,8 +161,8 @@ function AppearanceSection() {
               theme === t ? 'border-accent/50 bg-accent/5' : 'border-line/15 hover:border-line/30',
             )}
           >
-            <div className={cn('mb-2.5 h-16 rounded-lg border', t === 'light' ? 'border-black/10 bg-[#F5F6F8]' : 'border-white/10 bg-[#111318]')}>
-              <div className={cn('m-2 h-4 w-20 rounded-md', t === 'light' ? 'bg-white' : 'bg-[#1C1F26]')} />
+            <div className={cn('mb-2.5 h-16 rounded-lg border', t === 'light' ? 'border-[#3e481d]/10 bg-[#F0F0E0]' : 'border-[#c0cba9]/10 bg-[#12140E]')}>
+              <div className={cn('m-2 h-4 w-20 rounded-md', t === 'light' ? 'bg-white' : 'bg-[#1E2016]')} />
               <div className={cn('m-2 h-2 w-14 rounded-full', t === 'light' ? 'bg-black/10' : 'bg-white/15')} />
             </div>
             <div className="flex items-center gap-2 text-sm font-medium">

@@ -210,6 +210,16 @@ function objArr(v: unknown): Record<string, unknown>[] {
     : []
 }
 
+/** DIY 自定义字段值：只收字符串键值对，空对象返回 undefined */
+function extraStrMap(v: unknown): Record<string, string> | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined
+  const out: Record<string, string> = {}
+  for (const [k, val] of Object.entries(v)) {
+    if (typeof val === 'string') out[k] = val
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 /**
  * 多行文本 → 字符串数组。
  * 既接受数组（新版数据），也接受换行分隔的字符串（外部导入的 JSON 常见），
@@ -479,8 +489,12 @@ const profile: UserProfile = {
   const rawModels = Array.isArray(d.aiModels) ? objArr(d.aiModels) : null
   const modelsTouched = bool(d.aiModelsSeeded)
   const shouldSeedModels = !rawModels || (rawModels.length === 0 && !modelsTouched)
+  // 一次性迁移：剔除「评估过未主力」档位。用户已明确只要主力+试过的，
+  // 用标记位保证只做一次——之后用户若手动新增 evaluated 记录也不会被反复抹掉。
+  const modelsPruned = bool(d.aiModelsPruned)
+  const pruneEvaluated = (list: AIModel[]) => modelsPruned ? list : list.filter((m) => m.status !== 'evaluated')
 
-  const aiModels: AIModel[] = shouldSeedModels
+  const aiModels: AIModel[] = pruneEvaluated(shouldSeedModels
     ? base.aiModels
     : (rawModels ?? []).map((m) => {
         const cfg = typeof m.config === 'object' && m.config !== null ? (m.config as Record<string, unknown>) : null
@@ -496,6 +510,7 @@ const profile: UserProfile = {
           tags: strArr(m.tags),
           local: bool(m.local),
           updatedAt: str(m.updatedAt, nowIso),
+          ...(extraStrMap(m.extra) ? { extra: extraStrMap(m.extra)! } : {}),
           ...(cfg
             ? {
                 config: {
@@ -506,7 +521,7 @@ const profile: UserProfile = {
               }
             : {}),
         }
-      })
+      }))
 
   /* ---- agents ----
    * 与 aiModels 同一套三态回填规则（见上方注释）：
@@ -590,6 +605,7 @@ const profile: UserProfile = {
         note: str(b.note),
         verified: bool(b.verified),
         ...(b.internal === true ? { internal: true } : {}),
+        ...(extraStrMap(b.extra) ? { extra: extraStrMap(b.extra)! } : {}),
       }))
 
   /* 已接管的书架不会重新播种，所以后来新增的批次要单独补。
@@ -626,6 +642,7 @@ const profile: UserProfile = {
     goals,
     aiModels,
     aiModelsSeeded: shouldSeedModels ? true : modelsTouched,
+    aiModelsPruned: true,
     agentsSeeded: shouldSeedAgents ? true : agentsTouched,
     promptsSeeded: shouldSeedPrompts ? true : promptsTouched,
     agents,

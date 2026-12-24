@@ -217,6 +217,8 @@ export interface AIModel {
   local: boolean
   /** 接入方式，只放地址/模型名/备注，永不存 Key */
   config?: AIModelConfig
+  /** DIY 自定义字段：字段名 -> 用户填的值（字段定义存在独立 store） */
+  extra?: Record<string, string>
   /** 最近编辑时间 ISO，用于排序与搜索索引 */
   updatedAt: string
 }
@@ -279,6 +281,8 @@ export interface Book {
   verified: boolean
   /** 站内已有全文，点击跳页签而非开外链 */
   internal?: boolean
+  /** DIY 自定义字段：字段名 -> 用户填的值（字段定义存在独立 store） */
+  extra?: Record<string, string>
 }
 
 /* ---------- 数据整体结构（导入/导出校验依据） ---------- */
@@ -308,6 +312,8 @@ export interface NexusData {
    * 解决「空数组压住种子导致页面空白」与「用户删空后又长回来」这一对矛盾。
    */
   aiModelsSeeded: boolean
+  /** AI 履历已剔除「评估过未主力」档位（一次性迁移标记） */
+  aiModelsPruned?: boolean
   /** 同 aiModelsSeeded：为 true 时 agents 为空也不再自动回填示例 */
   agentsSeeded: boolean
   /** 同 aiModelsSeeded：为 true 时 prompts 为空也不再自动回填示例 */

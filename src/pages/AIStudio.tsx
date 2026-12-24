@@ -5,6 +5,7 @@ import {
   ShieldAlert, Check, Loader2, RotateCcw, Search, Boxes, Info, Compass, AlertCircle, Github,
 } from 'lucide-react'
 import { useDataStore } from '@/store/data'
+import { useDiyStore, fieldsFor } from '@/store/diy'
 import { toast } from '@/store/toast'
 import type { PromptTemplate, Experiment, ExperimentStatus, AIModel, AIModelStatus, AgentWorkflow } from '@/types'
 import {
@@ -239,6 +240,8 @@ function ModelDialog({
   const [baseUrl, setBaseUrl] = useState(live?.config?.baseUrl ?? '')
   const [modelName, setModelName] = useState(live?.config?.modelName ?? '')
   const [note, setNote] = useState(live?.config?.note ?? '')
+  const [extra, setExtra] = useState<Record<string, string>>(live?.extra ?? {})
+  const customFields = useDiyStore((s) => fieldsFor('aiModels', s.fields))
   const [error, setError] = useState('')
 
   const lines = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
@@ -262,6 +265,8 @@ function ModelDialog({
       updatedAt: new Date().toISOString(),
       // 三个输入框全空 → 写 undefined，等于清除接入信息
       config: cfg.baseUrl || cfg.modelName || cfg.note ? cfg : undefined,
+      // 自定义字段：全空则不写，避免留一堆空键
+      extra: Object.values(extra).some((v) => v.trim()) ? extra : undefined,
     }
 
     if (model) {
@@ -326,6 +331,17 @@ function ModelDialog({
               <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5 text-[10px] text-muted">#{t}</span>
             ))}
           </div>
+
+          {customFields.length > 0 && (live.extra && Object.keys(live.extra).length > 0) && (
+            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl bg-fg/[0.035] px-3.5 py-3">
+              {customFields.filter((f) => live.extra?.[f.name]).map((f) => (
+                <div key={f.id} className="text-xs">
+                  <span className="text-muted">{f.name}：</span>
+                  <span className="text-fg/85">{live.extra![f.name]}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           <DetailSection icon={<Info className="h-3.5 w-3.5" />} title="简介">
             <p className="text-sm leading-6 text-fg/80">{live.description || '—'}</p>
@@ -503,6 +519,22 @@ function ModelDialog({
               />
               本地运行
             </label>
+
+            {customFields.length > 0 && (
+              <div className="mt-3 space-y-2.5 border-t border-line/10 pt-3">
+                <p className="text-[11px] font-medium text-muted">自定义字段</p>
+                {customFields.map((f) => (
+                  <div key={f.id}>
+                    <Label>{f.name}</Label>
+                    <Input
+                      value={extra[f.name] ?? ''}
+                      onChange={(e) => setExtra((s) => ({ ...s, [f.name]: e.target.value }))}
+                      placeholder={`填${f.name}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {error && <p className="text-xs text-danger">{error}</p>}

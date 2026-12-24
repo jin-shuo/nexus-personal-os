@@ -287,17 +287,26 @@ function createWindow() {
 }
 
 /* ---------------- IPC ---------------- */
-/** 读归档目录，返回每天一份 md 原文；同步与异步两个入口共用 */
+/** 读归档目录，返回每天一份 md 原文；同步与异步两个入口共用
+ *  日记按册分文件夹（大学日记 / 高中日记），每日归档只取「大学日记」这一册，
+ *  不把高中散记混进来。若目录本身直接放着日期 md（旧配置），仍照旧读根目录。 */
 function readArchive() {
   const dir = archiveDir()
   try {
     if (!fs.existsSync(dir)) return { ok: false, error: `归档目录不存在：${dir}` }
-    const names = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort()
+    const isDate = (f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)
+    // 优先「大学日记」子册；没有再退回根目录
+    let scanDir = dir
+    const college = path.join(dir, '大学日记')
+    if (fs.existsSync(college) && fs.readdirSync(college).some(isDate)) {
+      scanDir = college
+    }
+    const names = fs.readdirSync(scanDir).filter(isDate).sort()
     const items = names.map((name) => ({
       date: name.slice(0, 10),
-      md: fs.readFileSync(path.join(dir, name), 'utf8'),
+      md: fs.readFileSync(path.join(scanDir, name), 'utf8'),
     }))
-    return { ok: true, dir, items, count: items.length, latest: items.at(-1)?.date || '' }
+    return { ok: true, dir: scanDir, items, count: items.length, latest: items.at(-1)?.date || '' }
   } catch (e) {
     return { ok: false, error: e.message }
   }

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useDataStore } from '@/store/data'
 import { useAppStore, type Page } from '@/store/app'
+import { useDiyStore, type CardKey } from '@/store/diy'
 import { toast } from '@/store/toast'
 import {
   Badge, Button, Card, CardBody, CardHeader, CardTitle, Empty,
@@ -64,6 +65,14 @@ export default function Overview() {
   const addItem = useDataStore((s) => s.addItem)
   const setPage = useAppStore((s) => s.setPage)
   const setQuickOpen = useAppStore((s) => s.setQuickOpen)
+
+  // 首页卡片 DIY：显隐 + 排序（用 CSS order，不改卡片内部逻辑）
+  const cardOrder = useDiyStore((s) => s.cardOrder)
+  const cardHidden = useDiyStore((s) => s.cardHidden)
+  const cardStyle = (key: CardKey): React.CSSProperties => ({
+    order: Math.max(0, cardOrder.indexOf(key)),
+    display: cardHidden.includes(key) ? 'none' : undefined,
+  })
 
   const today = todayStr()
   const [scope, setScope] = useState<'today' | 'overdue' | 'all'>('today')
@@ -177,14 +186,14 @@ export default function Overview() {
       page: 'tools' as Page,
       label: '工具箱',
       icon: <Wrench className="h-4 w-4" />,
-      tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+      tone: 'bg-[#5a6b2a]/10 text-[#5a6b2a] dark:text-[#a8bf6a]',
       metric: '文本 · 站点',
       hint: '本地计算，结果可复制下载',
     },
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={`${greeting()}，${profile.name}`}
         subtitle={`${dateLabel()} · ${profile.tagline}`}
@@ -197,7 +206,7 @@ export default function Overview() {
       />
 
       {/* 今日执行 + 焦点 */}
-      <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
+      <div style={cardStyle('tasks')} className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
         <Card className="flex flex-col overflow-hidden border-accent/15 xl:min-h-[430px]">
           <CardHeader className="flex-col gap-2.5 border-b border-line/10 pb-3.5 sm:flex-row sm:items-start">
             <div className="min-w-0">
@@ -434,7 +443,7 @@ export default function Overview() {
       </div>
 
       {/* 持续推进 */}
-      <section className="space-y-3">
+      <section style={cardStyle('ongoing')} className="space-y-3">
         <div>
           <h2 className="text-sm font-semibold tracking-tight">持续推进</h2>
           <p className="mt-0.5 text-[11px] text-muted">只保留正在发生的事 —— 点任意一条即可编辑或删除</p>
@@ -563,7 +572,7 @@ export default function Overview() {
       </section>
 
       {/* 模块入口 */}
-      <section className="space-y-3">
+      <section style={cardStyle('spaces')} className="space-y-3">
         <div>
           <h2 className="text-sm font-semibold tracking-tight">空间</h2>
           <p className="mt-0.5 text-[11px] text-muted">从总览直接进入正在使用的模块</p>

@@ -83,7 +83,7 @@ function buildIndex(): SearchEntry[] {
       page: 'douyin', updatedAt: day.date,
     })
   }
-  // 玄学知识库 7 个子页：总览 / 手相 / 面相 / 四柱 / 星盘 / 紫微 / 合参
+  // 玄学知识库子页：遍历数据里的页签（总览 / 面相 / 四柱 / 星盘 / 紫微 / 吠陀占星）
   for (const p of gxgPages) {
     entries.push({
       id: `gxg-${p.key}`, type: '玄学知识库', icon: <Sparkles className="h-4 w-4" />,

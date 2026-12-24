@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useDataStore } from '@/store/data'
 import { useAppStore } from '@/store/app'
+import { useDiyStore, fieldsFor } from '@/store/diy'
 import { toast } from '@/store/toast'
 import { Card, CardBody, Button, Input, Textarea, PageHeader, Empty } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
@@ -30,9 +31,10 @@ type FormState = {
   url: string
   source: string
   note: string
+  extra: Record<string, string>
 }
 
-const EMPTY_FORM: FormState = { title: '', author: '', category: CATEGORY_PRESETS[0], url: '', source: '', note: '' }
+const EMPTY_FORM: FormState = { title: '', author: '', category: CATEGORY_PRESETS[0], url: '', source: '', note: '', extra: {} }
 
 function BookCard({
   book, onEdit, onDelete, onInternal,
@@ -131,6 +133,7 @@ export default function BookCollection() {
   const addItem = useDataStore((s) => s.addItem)
   const updateItem = useDataStore((s) => s.updateItem)
   const removeItem = useDataStore((s) => s.removeItem)
+  const customFields = useDiyStore((s) => fieldsFor('books', s.fields))
 
   const [filter, setFilter] = useState<string>('全部')
   const [editing, setEditing] = useState<Book | null>(null)
@@ -191,7 +194,7 @@ export default function BookCollection() {
     setAdding(true)
   }
   const openEdit = (b: Book) => {
-    setForm({ title: b.title, author: b.author, category: bookCategory(b.category), url: b.url, source: b.source, note: b.note })
+    setForm({ title: b.title, author: b.author, category: bookCategory(b.category), url: b.url, source: b.source, note: b.note, extra: b.extra ?? {} })
     setCustomCategory(false)
     setFormError('')
     setEditing(b)
@@ -208,6 +211,7 @@ export default function BookCollection() {
       source: form.source.trim(),
       note: form.note.trim(),
       verified: !!url,
+      extra: Object.values(form.extra).some((v) => v.trim()) ? form.extra : undefined,
     }
     if (editing) {
       updateItem('books', editing.id, payload)
@@ -293,6 +297,21 @@ export default function BookCollection() {
           className="!min-h-[118px] resize-none overflow-y-auto"
         />
       </div>
+      {customFields.length > 0 && (
+        <div className="space-y-2.5 border-t border-line/10 pt-3">
+          <p className="text-[11px] font-medium text-muted">自定义字段</p>
+          {customFields.map((f) => (
+            <div key={f.id}>
+              <label className="mb-1.5 block text-[11px] text-muted">{f.name}</label>
+              <Input
+                value={form.extra[f.name] ?? ''}
+                onChange={(e) => setForm({ ...form, extra: { ...form.extra, [f.name]: e.target.value } })}
+                placeholder={`填${f.name}`}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       {formError && <p className="text-xs text-danger">{formError}</p>}
     </div>
   )

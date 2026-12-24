@@ -2,6 +2,10 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+// Astryx (meta/astryx) 官方 Matcha 主题：离线字体 + CSS 设计令牌。
+// 必须在 index.css 之前引入，让 NEXUS 的液态玻璃层与 Tailwind 工具类保持更高优先级。
+import '@astryxdesign/theme-matcha/fonts.css'
+import '@astryxdesign/theme-matcha/theme.css'
 import './index.css'
 
 /**

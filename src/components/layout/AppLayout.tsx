@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
+import { useDiyStore } from '@/store/diy'
 import { cn, todayStr, isOverdue } from '@/lib/utils'
 import { IconButton } from '@/components/ui/primitives'
 import { GlassSearch } from '@/components/ui/GlassSearch'
@@ -42,9 +43,33 @@ export const NAV_ITEMS: NavItem[] = [
  */
 const DESKTOP_ONLY: Page[] = ['archive', 'screentime']
 
-const NAV_VISIBLE = NAV_ITEMS.filter(
-  (item) => !DESKTOP_ONLY.includes(item.key) || (typeof window !== 'undefined' && !!window.nexusDesktop),
-)
+/**
+ * 应用 DIY 配置后的导航：隐藏项剔除、改名、按用户顺序排，
+ * 并把自建模块追加进来。桌面专属项仍按环境过滤，网页版看不到日记/作息。
+ */
+function useVisibleNav(): NavItem[] {
+  const navHidden = useDiyStore((s) => s.navHidden)
+  const navNames = useDiyStore((s) => s.navNames)
+  const navOrder = useDiyStore((s) => s.navOrder)
+  const modules = useDiyStore((s) => s.modules)
+
+  return useMemo(() => {
+    const isDesktop = typeof window !== 'undefined' && !!window.nexusDesktop
+    const custom: NavItem[] = modules.map((m) => ({
+      key: m.key, label: m.label, en: 'Custom', icon: <span className="text-base leading-none">{m.icon}</span>,
+    }))
+    const all = [...NAV_ITEMS, ...custom]
+    const rank = (key: string) => {
+      const i = navOrder.indexOf(key)
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i
+    }
+    return all
+      .filter((item) => !navHidden.includes(item.key))
+      .filter((item) => !DESKTOP_ONLY.includes(item.key) || isDesktop)
+      .sort((a, b) => rank(a.key) - rank(b.key))
+      .map((item) => navNames[item.key] ? { ...item, label: navNames[item.key] } : item)
+  }, [navHidden, navNames, navOrder, modules])
+}
 
 const BOTTOM_ITEMS: NavItem[] = [
 
@@ -100,6 +125,7 @@ function NavButton({
 function Sidebar() {
   const collapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
+  const navItems = useVisibleNav()
 
   return (
     <aside
@@ -118,7 +144,7 @@ function Sidebar() {
             空间
           </div>
         )}
-        {NAV_VISIBLE.map((item) => (
+        {navItems.map((item) => (
           <NavButton key={item.key} item={item} collapsed={collapsed} />
         ))}
         <div className="mt-auto" />
@@ -145,6 +171,7 @@ function Sidebar() {
 function MobileDrawer() {
   const open = useAppStore((s) => s.mobileNavOpen)
   const setOpen = useAppStore((s) => s.setMobileNavOpen)
+  const navItems = useVisibleNav()
 
   useEffect(() => {
     if (!open) return
@@ -153,10 +180,10 @@ function MobileDrawer() {
     return () => window.removeEventListener('keydown', handler)
   }, [open, setOpen])
 
-  return createDrawerPortal(open, () => setOpen(false))
+  return createDrawerPortal(open, () => setOpen(false), navItems)
 }
 
-function createDrawerPortal(open: boolean, onClose: () => void) {
+function createDrawerPortal(open: boolean, onClose: () => void, navItems: NavItem[]) {
   return (
     <AnimatePresence>
       {open && (
@@ -184,7 +211,7 @@ function createDrawerPortal(open: boolean, onClose: () => void) {
             </div>
             <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
               <div className="mb-1 px-3 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted/60">空间</div>
-              {NAV_VISIBLE.map((item) => (
+              {navItems.map((item) => (
                 <NavButton key={item.key} item={item} onClick={onClose} />
               ))}
               <div className="mt-4 mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted/60">系统</div>

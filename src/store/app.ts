@@ -1,9 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+/**
+ * 内置页面；自定义模块的 key 形如 `custom-xxx`，
+ * 也作为 Page 传入（所以这里用 string 兜底，App.tsx 会分流）。
+ */
 export type Page =
   | 'overview' | 'archive' | 'ai' | 'douyin' | 'screentime' | 'gxg' | 'bookcase' | 'tools'
-  | 'settings' | 'about'
+  | 'settings' | 'about' | (string & {})
 
 export type Theme = 'light' | 'dark'
 
