@@ -739,6 +739,7 @@ AI 时代的个人分工原则：
     ],
     books: createSeedBooks(),
     booksSeeded: true,
+    demoTasksPruned: true,
   }
 }
 

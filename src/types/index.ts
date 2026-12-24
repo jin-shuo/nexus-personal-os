@@ -314,6 +314,8 @@ export interface NexusData {
   aiModelsSeeded: boolean
   /** AI 履历已剔除「评估过未主力」档位（一次性迁移标记） */
   aiModelsPruned?: boolean
+  /** 演示待办已剔除（一次性迁移标记）：以后永不从示例数据回填 */
+  demoTasksPruned?: boolean
   /** 同 aiModelsSeeded：为 true 时 agents 为空也不再自动回填示例 */
   agentsSeeded: boolean
   /** 同 aiModelsSeeded：为 true 时 prompts 为空也不再自动回填示例 */

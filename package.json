@@ -1,7 +1,7 @@
 {
   "name": "nexus-personal-intelligence-system",
   "private": true,
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "NEXUS — Personal Intelligence System. Know yourself. Understand the world. Build your own future.",
   "type": "module",
   "main": "electron/main.cjs",

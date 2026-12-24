@@ -9,7 +9,7 @@ import type {
 } from '@/types'
 import { createSeed, createDemoSeed, createSeedModels } from '@/data/seed'
 import { createSeedAgents, createSeedPrompts } from '@/data/seed-ai'
-import { createSeedBooks, SEED_PATCHES, CURRENT_SEED_PATCH } from '@/data/book-seed'
+import { createSeedBooks, CURRENT_SEED_PATCH } from '@/data/book-seed'
 import aiTerms from '@/data/ai-terms.json'
 import { uid } from '@/lib/utils'
 import { PRIVACY_VERSION, scrubAll } from '@/lib/privacy'
@@ -424,9 +424,16 @@ const profile: UserProfile = {
       })
     : base.mistakes
 
-  /* ---- tasks ---- */
-  const tasks: Task[] = Array.isArray(d.tasks)
-    ? objArr(d.tasks).map((t) => {
+  /* ---- tasks ----
+   * 一次性迁移：剔除「恢复演示数据」遗留的两条示例待办。
+   * 以本地电脑当前资料为准，之后不再从任何种子回填任务。 */
+  const DEMO_TASK_TITLES = new Set(['晨间散步 30 分钟', '整理九月的读书清单'])
+  const rawTasks = Array.isArray(d.tasks) ? objArr(d.tasks) : []
+  const tasksPruned = bool(d.demoTasksPruned)
+  const tasks: Task[] = (tasksPruned
+    ? rawTasks
+    : rawTasks.filter((t) => !DEMO_TASK_TITLES.has(str(t.title)))
+  ).map((t) => {
         const due = normalizeDate(t.dueDate, '')
         const projectId = str(t.projectId).trim()
         return {
@@ -440,7 +447,6 @@ const profile: UserProfile = {
           createdAt: str(t.createdAt, nowIso),
         }
       })
-    : base.tasks
 
   /* ---- projects：status 中文会导致 projectStatusMeta[status].badge 崩溃 ---- */
   const projects: Project[] = Array.isArray(d.projects)
@@ -587,15 +593,10 @@ const profile: UserProfile = {
     : base.weeklyReviews
 
   /* ---- 藏书阁 ----
-   * booksSeeded 区分「从没建过书架」与「用户自己删空了」。
-   * 字段缺失 / 空数组且未接管 → 用 base.books（档案 40 本）播种；
-   * 一旦接管，空数组就是用户的选择，不再回填。 */
-  const rawBooks = Array.isArray(d.books) ? objArr(d.books) : null
-  const booksTouched = bool(d.booksSeeded)
-  const shouldSeedBooks = !rawBooks || (rawBooks.length === 0 && !booksTouched)
-  const books: Book[] = shouldSeedBooks
-    ? base.books
-    : (rawBooks ?? []).map((b) => ({
+   * 以本地电脑当前资料为准：只读已保存的书架，不再播种、也不再按批次补书。
+   * 用户删掉的旧书绝不复活；空数组就是用户自己删空的选择。 */
+  const rawBooks = Array.isArray(d.books) ? objArr(d.books) : []
+  const books: Book[] = rawBooks.map((b) => ({
         id: makeId(b.id, 'book'),
         title: str(b.title, '未命名书籍'),
         author: str(b.author),
@@ -607,19 +608,6 @@ const profile: UserProfile = {
         ...(b.internal === true ? { internal: true } : {}),
         ...(extraStrMap(b.extra) ? { extra: extraStrMap(b.extra)! } : {}),
       }))
-
-  /* 已接管的书架不会重新播种，所以后来新增的批次要单独补。
-   * 只补批次里登记过的书名，用户自己删掉的旧书不会被复活。 */
-  const appliedPatch = str(d.booksSeedPatch)
-  const pendingTitles = shouldSeedBooks
-    ? []
-    : SEED_PATCHES.filter((p) => p.id > appliedPatch).flatMap((p) => p.titles)
-  const mergedBooks: Book[] = pendingTitles.length
-    ? (() => {
-        const have = new Set(books.map((b) => b.title))
-        return [...books, ...base.books.filter((b) => pendingTitles.includes(b.title) && !have.has(b.title))]
-      })()
-    : books
 
   const result: NexusData = {
     version: 1,
@@ -643,14 +631,15 @@ const profile: UserProfile = {
     aiModels,
     aiModelsSeeded: shouldSeedModels ? true : modelsTouched,
     aiModelsPruned: true,
+    demoTasksPruned: true,
     agentsSeeded: shouldSeedAgents ? true : agentsTouched,
     promptsSeeded: shouldSeedPrompts ? true : promptsTouched,
     agents,
     prompts,
     experiments,
     weeklyReviews,
-    books: mergedBooks,
-    booksSeeded: shouldSeedBooks ? true : booksTouched,
+    books,
+    booksSeeded: true,
     booksSeedPatch: CURRENT_SEED_PATCH,
     privacyVersion: num(d.privacyVersion, 0),
     // 术语注入标记跟着一起走，否则每次导入旧备份都会把术语表重新灌进空课程。
@@ -687,6 +676,9 @@ function emptyCollections() {
     books: [] as Book[],
   }
 }
+
+/** 旧存档首次载入时，把清洗后的数据立即写回 localStorage，避免磁盘残留演示条目 */
+let needsInitialPersist = false
 
 export const useDataStore = create<DataState>()(
   persist(
@@ -882,7 +874,14 @@ export const useDataStore = create<DataState>()(
       // 解决"导入后白屏、刷新后依旧白屏"的问题。
       merge: (persisted, current) => {
         const base = current as DataState
+        const p = persisted as { state?: Record<string, unknown> } | undefined
+        if (p?.state && !p.state.demoTasksPruned) needsInitialPersist = true
         return { ...base, ...normalizeData(persisted, base) }
+      },
+      onRehydrateStorage: () => () => {
+        if (!needsInitialPersist) return
+        needsInitialPersist = false
+        queueMicrotask(() => useDataStore.setState({ demoTasksPruned: true }))
       },
     },
   ),
