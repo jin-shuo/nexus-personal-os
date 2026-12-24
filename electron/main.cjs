@@ -213,6 +213,25 @@ function createWindow() {
 
   mainWindow.loadURL('app://nexus/index.html')
 
+  // 一次性迁移：清除「恢复演示数据」遗留的示例待办并写回 localStorage。
+  // 以本地电脑当前资料为准，磁盘快照也不留已删条目；标记位保证只跑一次。
+  mainWindow.webContents.once('did-finish-load', () => {
+    mainWindow.webContents.executeJavaScript(`(() => {
+      try {
+        const raw = localStorage.getItem('nexus-data');
+        if (!raw) return 'none';
+        const obj = JSON.parse(raw);
+        const st = obj && obj.state;
+        if (!st || st.demoTasksPruned) return 'already';
+        const demo = new Set(['晨间散步 30 分钟', '整理九月的读书清单']);
+        st.tasks = (Array.isArray(st.tasks) ? st.tasks : []).filter((t) => !demo.has(t && t.title));
+        st.demoTasksPruned = true;
+        localStorage.setItem('nexus-data', JSON.stringify(obj));
+        return 'migrated';
+      } catch (e) { return 'err:' + e.message; }
+    })()`).then((r) => console.log('[nexus] demo-task migration', r)).catch(() => {})
+  })
+
   // 自测钩子：NEXUS_SMOKE_SHOT 指向文件时，加载完截一张图就退出
   const shot = process.env.NEXUS_SMOKE_SHOT
   if (shot) {
