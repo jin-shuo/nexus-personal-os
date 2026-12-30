@@ -182,7 +182,7 @@ export function GlobalSearch() {
         <div className="max-h-[50vh] overflow-y-auto p-2">
           {query.trim() === '' ? (
             <div className="px-4 py-8 text-center text-xs text-muted">
-              输入关键词，搜索 NEXUS 中的所有内容
+              输入关键词，搜索 Aura 中的所有内容
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
                 {['任务', '目标', 'Prompt', '玄学知识库'].map((t) => (
                   <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5">{t}</span>

@@ -20,6 +20,34 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const ARCHIVE_SRC = process.env.ARCHIVE_SRC ||
   'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/每日总结归档与记忆/Obsidian试点/日记'
 
+const isDateFile = (f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)
+
+/** 日记按册分目录时自动挑最新日期最大的一册；目录本身直接放日期 md（旧配置）则照旧读根目录 */
+export function resolveDiaryDir(src) {
+  try {
+    if (fs.readdirSync(src).some(isDateFile)) return src
+    let best = src
+    let bestLatest = ''
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      let names
+      try {
+        names = fs.readdirSync(path.join(src, entry.name)).filter(isDateFile).sort()
+      } catch {
+        continue
+      }
+      const latest = names.at(-1)?.slice(0, 10) || ''
+      if (latest > bestLatest) {
+        bestLatest = latest
+        best = path.join(src, entry.name)
+      }
+    }
+    return best
+  } catch {
+    return src
+  }
+}
+
 export function syncArchive({
   root = ROOT,
   src = ARCHIVE_SRC,
@@ -36,12 +64,13 @@ export function syncArchive({
 
   fs.mkdirSync(dst, { recursive: true })
 
-  const files = fs.readdirSync(src)
-    .filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f))
+  const diaryDir = resolveDiaryDir(src)
+  const files = fs.readdirSync(diaryDir)
+    .filter(isDateFile)
     .sort()
 
   for (const name of files) {
-    const raw = fs.readFileSync(path.join(src, name), 'utf8')
+    const raw = fs.readFileSync(path.join(diaryDir, name), 'utf8')
     const out = scrubber(raw)
     const target = path.join(dst, name)
 

@@ -1,12 +1,16 @@
 import { useMemo, useState, useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import {
   Video, Search, Sparkles, ChevronDown, Clock3, ListFilter, Zap, Layers,
   ThumbsUp, MessageSquare, Star, Share2, ExternalLink, Film, Timer, Gauge,
+  CalendarDays, ChevronLeft, ChevronRight, RotateCcw,
 } from 'lucide-react'
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts'
 import { Card, Empty } from '@/components/ui/primitives'
+import { BlurFade } from '@/components/magic/blur-fade'
+import { NumberTicker } from '@/components/magic/number-ticker'
 import { useAppStore } from '@/store/app'
 import { cn } from '@/lib/utils'
 import { loadDouyinItems, loadDouyinInsights, douyinDays, injectedDeep, fmtDuration, type DouyinDay, type DouyinItem, type VideoInsight } from '@/lib/douyin'
@@ -116,11 +120,19 @@ function ScoreBadge({ day }: { day: DouyinDay }) {
   )
 }
 
-function MiniStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function MiniStat({ label, value, hint, format }: {
+  label: string
+  value: string | number
+  hint?: string
+  /** 数字值的格式化，例如 fmtDuration / v => `${v}%` */
+  format?: (v: number) => string
+}) {
   return (
     <div className="rounded-xl bg-fg/[0.035] px-3 py-2.5">
       <p className="text-[10px] leading-4 text-muted">{label}</p>
-      <p className="mt-0.5 text-sm font-semibold tabular-nums text-fg">{value}</p>
+      <p className="mt-0.5 text-sm font-semibold tabular-nums text-fg">
+        {typeof value === 'number' ? <NumberTicker value={value} format={format} /> : value}
+      </p>
       {hint && <p className="mt-0.5 text-[10px] leading-4 text-muted/70">{hint}</p>}
     </div>
   )
@@ -216,11 +228,12 @@ function DeepRow({ item, first }: { item: DeepItem; first: boolean }) {
  * 深度吸收：跨天把「吸收类 + 停留达阈值」的视频单独抽出来内嵌在页面里。
  * 索引是单独文件，用动态 import 取（独立 chunk），不拖首屏、也不加载全部按天明细。
  */
-function DeepAbsorb() {
+function DeepAbsorb({ year, month, day }: { year: string; month: string; day: string }) {
   const [items, setItems] = useState<DeepItem[] | null>(null)
   const [cat, setCat] = useState('全部')
   const [showAll, setShowAll] = useState(false)
   const [failed, setFailed] = useState(false)
+  const filterActive = !!(year || month || day)
 
   useEffect(() => {
     let alive = true
@@ -235,23 +248,37 @@ function DeepAbsorb() {
     return () => { alive = false }
   }, [])
 
+  // 先按页面上方的年/月/日筛选收窄范围，分类计数、平均停留与列表都跟着走
+  const scoped = useMemo(() => {
+    if (!items) return [] as DeepItem[]
+    if (!filterActive) return items
+    return items.filter((it) =>
+      (!year || it.date.slice(0, 4) === year) &&
+      (!month || it.date.slice(5, 7) === month) &&
+      (!day || it.date.slice(8, 10) === day),
+    )
+  }, [items, year, month, day, filterActive])
+
   const cats = useMemo(() => {
-    if (!items) return [] as [string, number][]
     const map = new Map<string, number>()
-    for (const it of items) {
+    for (const it of scoped) {
       if (!it.category) continue
       map.set(it.category, (map.get(it.category) || 0) + 1)
     }
     return [...map.entries()].sort((a, b) => b[1] - a[1])
-  }, [items])
+  }, [scoped])
 
+  const activeCat = cat === '全部' || cats.some(([name]) => name === cat) ? cat : '全部'
   const list = useMemo(
-    () => (!items ? [] : cat === '全部' ? items : items.filter((it) => it.category === cat)),
-    [items, cat],
+    () => (activeCat === '全部' ? scoped : scoped.filter((it) => it.category === activeCat)),
+    [scoped, activeCat],
   )
-  const dayCount = useMemo(() => new Set((items || []).map((it) => it.date)).size, [items])
-  const avg = items && items.length ? Math.round(items.reduce((s, x) => s + x.dwell, 0) / items.length) : 0
+  const dayCount = useMemo(() => new Set(scoped.map((it) => it.date)).size, [scoped])
+  const avg = scoped.length ? Math.round(scoped.reduce((s, x) => s + x.dwell, 0) / scoped.length) : 0
   const shown = showAll ? list : list.slice(0, DEEP_PREVIEW)
+
+  // 换了时间范围就收起展开态，避免还停留在旧的「展开全部」
+  useEffect(() => { setShowAll(false) }, [year, month, day])
 
   return (
     <Card className="overflow-hidden">
@@ -264,7 +291,7 @@ function DeepAbsorb() {
             <p className="mt-1 text-[11px] leading-5 text-muted/80">
               {items === null
                 ? '正在读取…'
-                : `吸收类且停留 ≥ 20 秒，共 ${items.length} 条${dayCount ? `，来自 ${dayCount} 天` : ''}`}
+                : `${filterActive ? '筛选范围内 · ' : ''}吸收类且停留 ≥ 20 秒，共 ${scoped.length} 条${dayCount ? `，来自 ${dayCount} 天` : ''}`}
             </p>
           </div>
           {!!avg && (
@@ -273,13 +300,13 @@ function DeepAbsorb() {
         </div>
         {cats.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {[{ name: '全部', n: (items || []).length }, ...cats.map(([name, n]) => ({ name, n }))].map((c) => (
+            {[{ name: '全部', n: scoped.length }, ...cats.map(([name, n]) => ({ name, n }))].map((c) => (
               <button
                 key={c.name}
                 onClick={() => { setCat(c.name); setShowAll(false) }}
                 className={cn(
                   'focus-ring rounded-full px-2.5 py-1 text-[10px] transition-colors',
-                  cat === c.name
+                  activeCat === c.name
                     ? 'bg-accent/15 text-accent ring-1 ring-inset ring-accent/25'
                     : 'bg-fg/[0.04] text-muted hover:bg-fg/[0.07] hover:text-fg',
                 )}
@@ -296,7 +323,7 @@ function DeepAbsorb() {
       ) : items === null ? (
         <p className="px-4 py-8 text-center text-[11px] text-muted">正在加载…</p>
       ) : list.length === 0 ? (
-        <p className="px-4 py-8 text-center text-[11px] text-muted">这一类还没有深度吸收的内容</p>
+        <p className="px-4 py-8 text-center text-[11px] text-muted">{filterActive ? '这个时间段还没有深度吸收的内容' : '这一类还没有深度吸收的内容'}</p>
       ) : (
         <>
           <div className={cn('px-2 sm:px-3', showAll && 'max-h-[520px] overflow-y-auto')}>
@@ -383,16 +410,18 @@ function DayBlock({
             </p>
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-semibold tabular-nums text-fg">{day.score}</span>
+            <span className="text-2xl font-semibold tabular-nums text-fg">
+              <NumberTicker value={day.score} />
+            </span>
             <span className="text-[11px] text-muted">综合分</span>
           </div>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <MiniStat label="观看条数" value={`${day.totalItems}`} hint={`${day.sessions} 段连续观看`} />
-          <MiniStat label="实际时长" value={fmtDuration(day.totalMinutes)} hint={`深看 ${day.deepMinutes} 分钟`} />
-          <MiniStat label="中位停留" value={`${day.medianDwell}s`} hint={`最长专注 ${day.longestSession} 分钟`} />
-          <MiniStat label="3 秒划走" value={`${day.swipeRate}%`} />
+          <MiniStat label="观看条数" value={day.totalItems} hint={`${day.sessions} 段连续观看`} />
+          <MiniStat label="实际时长" value={day.totalMinutes} format={fmtDuration} hint={`深看 ${day.deepMinutes} 分钟`} />
+          <MiniStat label="中位停留" value={day.medianDwell} format={(v) => `${Number(v.toFixed(1))}s`} hint={`最长专注 ${day.longestSession} 分钟`} />
+          <MiniStat label="3 秒划走" value={day.swipeRate} format={(v) => `${Math.round(v)}%`} />
         </div>
 
         {day.summary.length > 0 && (
@@ -502,22 +531,120 @@ function DayBlock({
   )
 }
 
+/** 年/月/日三个下拉的紧凑样式，跟页面里的小圆角控件保持一致 */
+const dateSelectCls =
+  'focus-ring appearance-none rounded-lg border border-line/15 bg-card/60 py-1.5 pl-2.5 pr-7 text-[12px] text-fg transition-colors hover:border-line/25 focus:border-accent/60'
+
+function DateSelect({
+  value, onChange, label, children,
+}: {
+  value: string
+  onChange: (v: string) => void
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="relative">
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={dateSelectCls}>
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted/70" />
+    </div>
+  )
+}
+
+/** 指定年份下有哪些月份（yy 为空表示不限年份） */
+function monthsOf(year: string): string[] {
+  const set = new Set<string>()
+  for (const d of douyinDays) {
+    if (year && d.date.slice(0, 4) !== year) continue
+    set.add(d.date.slice(5, 7))
+  }
+  return [...set].sort().reverse()
+}
+
+/** 指定年/月下有哪些「日」（空表示不限） */
+function daysOf(year: string, month: string): string[] {
+  const set = new Set<string>()
+  for (const d of douyinDays) {
+    if (year && d.date.slice(0, 4) !== year) continue
+    if (month && d.date.slice(5, 7) !== month) continue
+    set.add(d.date.slice(8, 10))
+  }
+  return [...set].sort().reverse()
+}
+
 export default function DouyinTimeline() {
   const theme = useAppStore((s) => s.theme)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [itemsOpen, setItemsOpen] = useState<Record<string, boolean>>({})
+  // 时间筛选：'' 表示不限，逐级收窄（年 → 月 → 日）
+  const [year, setYear] = useState('')
+  const [month, setMonth] = useState('')
+  const [day, setDay] = useState('')
+
+  const years = useMemo(() => [...new Set(douyinDays.map((d) => d.date.slice(0, 4)))].sort().reverse(), [])
+  const months = useMemo(() => monthsOf(year), [year])
+  const dayOptions = useMemo(() => daysOf(year, month), [year, month])
+  const filterActive = !!(year || month || day)
+
+  /** 全部有记录的日期，升序；按天切换时在整条时间线上前后挪 */
+  const allDates = useMemo(() => douyinDays.map((d) => d.date).sort(), [])
+  /** 当前选中的完整日期（年/月可能没选满，所以按已选条件找第一条命中的） */
+  const curDate = useMemo(() => {
+    if (!day) return ''
+    return allDates.find((d) =>
+      (!year || d.slice(0, 4) === year) &&
+      (!month || d.slice(5, 7) === month) &&
+      d.slice(8, 10) === day) || ''
+  }, [allDates, year, month, day])
+
+  const changeYear = (v: string) => {
+    setYear(v)
+    // 换了年，原来选的月/日在新范围里不存在就往上收
+    const nextMonths = monthsOf(v)
+    if (month && !nextMonths.includes(month)) {
+      setMonth('')
+      if (day && !daysOf(v, '').includes(day)) setDay('')
+    } else if (day && !daysOf(v, month).includes(day)) {
+      setDay('')
+    }
+  }
+  const changeMonth = (v: string) => {
+    setMonth(v)
+    if (day && !daysOf(year, v).includes(day)) setDay('')
+  }
+  /** 按天切换：在全部有记录的日期里前后挪一天，跨月/跨年时把年月一起带上 */
+  const stepDay = (dir: -1 | 1) => {
+    if (!curDate) return
+    const idx = allDates.indexOf(curDate)
+    const next = allDates[idx + dir]
+    if (!next) return
+    setYear(next.slice(0, 4))
+    setMonth(next.slice(5, 7))
+    setDay(next.slice(8, 10))
+  }
+  const resetFilter = () => { setYear(''); setMonth(''); setDay('') }
+
+  const rangeDays = useMemo(
+    () => douyinDays.filter((d) =>
+      (!year || d.date.slice(0, 4) === year) &&
+      (!month || d.date.slice(5, 7) === month) &&
+      (!day || d.date.slice(8, 10) === day)),
+    [year, month, day],
+  )
 
   const days = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return douyinDays
-    return douyinDays.filter((d) =>
+    if (!q) return rangeDays
+    return rangeDays.filter((d) =>
       d.date.includes(q) ||
       d.grade.toLowerCase().includes(q) ||
       d.summary.some((s) => s.toLowerCase().includes(q)) ||
       d.categories.some((c) => c.name.toLowerCase().includes(q)),
     )
-  }, [query])
+  }, [query, rangeDays])
 
   const groups = useMemo(() => {
     const map = new Map<string, DouyinDay[]>()
@@ -529,12 +656,15 @@ export default function DouyinTimeline() {
     return [...map.entries()]
   }, [days])
 
+  // 顶部四张卡跟着时间筛选走，筛选后看到的就是这段时间自己的数
   const totals = useMemo(() => {
-    const all = douyinDays
+    const all = rangeDays
     const minutes = all.reduce((s, d) => s + d.totalMinutes, 0)
     const score = all.length ? Math.round(all.reduce((s, d) => s + d.score, 0) / all.length) : 0
     return { count: all.length, minutes, score, latest: all[0]?.date || '' }
-  }, [])
+  }, [rangeDays])
+
+  const curPos = curDate ? allDates.indexOf(curDate) : -1
 
   const chartData = useMemo(() => days.slice().reverse().map((d) => ({
     date: d.date.slice(5), score: d.score,
@@ -566,26 +696,77 @@ export default function DouyinTimeline() {
         </Card>
       ) : (
         <>
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/10 bg-card/50 px-3 py-2.5">
+            <span className="mr-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
+              <CalendarDays className="h-3.5 w-3.5 text-accent/80" /> 时间筛选
+            </span>
+            <DateSelect label="按年份筛选" value={year} onChange={changeYear}>
+              <option value="">全部年份</option>
+              {years.map((y) => <option key={y} value={y}>{y} 年</option>)}
+            </DateSelect>
+            <DateSelect label="按月份筛选" value={month} onChange={changeMonth}>
+              <option value="">全部月份</option>
+              {months.map((m) => <option key={m} value={m}>{Number(m)} 月</option>)}
+            </DateSelect>
+            <DateSelect label="按日期筛选" value={day} onChange={setDay}>
+              <option value="">全部日期</option>
+              {dayOptions.map((d) => <option key={d} value={d}>{Number(d)} 日</option>)}
+            </DateSelect>
+            {day && (
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => stepDay(-1)}
+                  disabled={curPos <= 0}
+                  title="前一天"
+                  className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line/15 text-muted transition-colors hover:bg-fg/[0.05] hover:text-fg disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={() => stepDay(1)}
+                  disabled={curPos < 0 || curPos >= allDates.length - 1}
+                  title="后一天"
+                  className="focus-ring inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line/15 text-muted transition-colors hover:bg-fg/[0.05] hover:text-fg disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            {filterActive && (
+              <button
+                onClick={resetFilter}
+                className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-accent transition-colors hover:bg-accent/10"
+              >
+                <RotateCcw className="h-3 w-3" /> 重置
+              </button>
+            )}
+            <span className="ml-auto text-[10px] tabular-nums text-muted/70">
+              {filterActive ? `筛选到 ${rangeDays.length} 天 / 共 ${douyinDays.length} 天` : `共 ${douyinDays.length} 天`}
+            </span>
+          </div>
+
+          <BlurFade delay={0.04}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card className="flex items-center gap-3 p-4">
               <Layers className="h-5 w-5 shrink-0 text-accent/70" />
-              <div><p className="text-[11px] text-muted">覆盖天数</p><p className="text-lg font-semibold tabular-nums">{totals.count}</p></div>
+              <div><p className="text-[11px] text-muted">覆盖天数</p><p className="text-lg font-semibold tabular-nums"><NumberTicker value={totals.count} /></p></div>
             </Card>
             <Card className="flex items-center gap-3 p-4">
               <Clock3 className="h-5 w-5 shrink-0 text-accent/70" />
-              <div><p className="text-[11px] text-muted">累计时长</p><p className="text-lg font-semibold tabular-nums">{fmtDuration(totals.minutes)}</p></div>
+              <div><p className="text-[11px] text-muted">累计时长</p><p className="text-lg font-semibold tabular-nums"><NumberTicker value={totals.minutes} format={fmtDuration} /></p></div>
             </Card>
             <Card className="flex items-center gap-3 p-4">
               <Zap className="h-5 w-5 shrink-0 text-accent/70" />
-              <div><p className="text-[11px] text-muted">平均综合分</p><p className="text-lg font-semibold tabular-nums">{totals.score}</p></div>
+              <div><p className="text-[11px] text-muted">平均综合分</p><p className="text-lg font-semibold tabular-nums"><NumberTicker value={totals.score} /></p></div>
             </Card>
             <Card className="flex items-center gap-3 p-4">
               <Video className="h-5 w-5 shrink-0 text-accent/70" />
               <div><p className="text-[11px] text-muted">最近记录</p><p className="text-lg font-semibold tabular-nums">{totals.latest.slice(5) || '—'}</p></div>
             </Card>
           </div>
+          </BlurFade>
 
-          <DeepAbsorb />
+          <DeepAbsorb year={year} month={month} day={day} />
 
           {chartData.length >= 2 && (
             <Card className="p-4 sm:p-5">
@@ -623,7 +804,19 @@ export default function DouyinTimeline() {
 
           {days.length === 0 ? (
             <Card className="px-6 py-12">
-              <Empty icon={<Search className="h-5 w-5" />} title="没有匹配的日期" description="换个关键词试试" />
+              <Empty
+                icon={<Search className="h-5 w-5" />}
+                title="没有匹配的日期"
+                description={filterActive ? '换个关键词，或重置时间筛选看看' : '换个关键词试试'}
+                action={filterActive ? (
+                  <button
+                    onClick={() => { resetFilter(); setQuery('') }}
+                    className="focus-ring rounded-xl border border-line/15 px-3 py-1.5 text-[11px] text-muted transition-colors hover:bg-fg/[0.04] hover:text-fg"
+                  >
+                    清除筛选与关键词
+                  </button>
+                ) : undefined}
+              />
             </Card>
           ) : (
             <div className="space-y-7">

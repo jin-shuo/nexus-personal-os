@@ -13,6 +13,8 @@ release6/
 
 # 玄学知识库正文：含个人命理与逐日感情，公开仓库只有 example 占位
 src/data/gxg/pages.json
+# 纯文本版同样含真实出生时辰与出生地坐标，只留本地
+src/data/gxg/plain.json
 # 生成脚本把私人资料写死在代码里（出生地、财务、逐日感情），只留本地
 scripts/gxg-add-jyotish.mjs
 
@@ -53,6 +55,9 @@ public/sanji/corpus.json
 
 # 工作区记忆
 .workbuddy/
+
+# 微信聊天统计快照：含真实会话名与人名，仅桌面版本机读取
+src/data/wechat/summary.json
 
 # 浏览器书签（本机数据，跑 scripts/sync-bookmarks.mjs 生成；新环境用 example 占位）
 src/data/bookmarks.json

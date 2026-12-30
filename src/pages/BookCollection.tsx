@@ -129,7 +129,6 @@ function BookCard({
 export default function BookCollection() {
   const books = useDataStore((s) => s.books)
   const setPage = useAppStore((s) => s.setPage)
-  const requestGxgTab = useAppStore((s) => s.requestGxgTab)
   const addItem = useDataStore((s) => s.addItem)
   const updateItem = useDataStore((s) => s.updateItem)
   const removeItem = useDataStore((s) => s.removeItem)
@@ -379,7 +378,7 @@ export default function BookCollection() {
                       removeItem('books', b.id)
                       toast(`已移除《${b.title}》`)
                     }}
-                    onInternal={() => { requestGxgTab('sanji'); setPage('gxg') }}
+                    onInternal={() => setPage('sanji')}
                   />
                 ))}
               </div>

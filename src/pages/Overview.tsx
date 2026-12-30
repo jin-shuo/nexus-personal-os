@@ -12,6 +12,9 @@ import {
   PageHeader, Progress,
 } from '@/components/ui/primitives'
 import { Popconfirm } from '@/components/ui/popconfirm'
+import { BlurFade } from '@/components/magic/blur-fade'
+import { MagicCard } from '@/components/magic/magic-card'
+import { NumberTicker } from '@/components/magic/number-ticker'
 import { TaskDialog } from '@/components/dialogs/TaskDialog'
 import { TaskListDialog } from '@/components/dialogs/TaskListDialog'
 import { GoalDialog } from '@/components/dialogs/GoalDialog'
@@ -206,7 +209,8 @@ export default function Overview() {
       />
 
       {/* 今日执行 + 焦点 */}
-      <div style={cardStyle('tasks')} className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
+      <BlurFade style={cardStyle('tasks')} delay={0}>
+      <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
         <Card className="flex flex-col overflow-hidden border-accent/15 xl:min-h-[430px]">
           <CardHeader className="flex-col gap-2.5 border-b border-line/10 pb-3.5 sm:flex-row sm:items-start">
             <div className="min-w-0">
@@ -364,7 +368,8 @@ export default function Overview() {
           </CardBody>
         </Card>
 
-        <Card className="flex flex-col">
+        <MagicCard className="flex min-w-0 rounded-[var(--radius-container)]">
+        <Card className="flex flex-1 flex-col">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Target className="h-4 w-4 text-accent" />
@@ -393,7 +398,7 @@ export default function Overview() {
                       <Flag className="h-3 w-3" />
                       {focusGoal.targetDate ? `目标 ${fmtDateShort(focusGoal.targetDate)}` : '未设目标日期'}
                     </span>
-                    <span className="font-mono">{focusGoal.progress}%</span>
+                    <span className="font-mono"><NumberTicker value={focusGoal.progress} />%</span>
                   </div>
                   <Progress value={focusGoal.progress} className="mt-2" />
                 </button>
@@ -440,10 +445,13 @@ export default function Overview() {
             )}
           </CardBody>
         </Card>
+        </MagicCard>
       </div>
+      </BlurFade>
 
       {/* 持续推进 */}
-      <section style={cardStyle('ongoing')} className="space-y-3">
+      <BlurFade style={cardStyle('ongoing')} delay={0.06}>
+      <section className="space-y-3">
         <div>
           <h2 className="text-sm font-semibold tracking-tight">持续推进</h2>
           <p className="mt-0.5 text-[11px] text-muted">只保留正在发生的事 —— 点任意一条即可编辑或删除</p>
@@ -570,9 +578,11 @@ export default function Overview() {
           </Card>
         </div>
       </section>
+      </BlurFade>
 
       {/* 模块入口 */}
-      <section style={cardStyle('spaces')} className="space-y-3">
+      <BlurFade style={cardStyle('spaces')} delay={0.12}>
+      <section className="space-y-3">
         <div>
           <h2 className="text-sm font-semibold tracking-tight">空间</h2>
           <p className="mt-0.5 text-[11px] text-muted">从总览直接进入正在使用的模块</p>
@@ -601,6 +611,7 @@ export default function Overview() {
           ))}
         </div>
       </section>
+      </BlurFade>
 
       {taskDialog !== undefined && (
         <TaskDialog task={taskDialog} onClose={() => setTaskDialog(undefined)} />

@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // 保留控制台信息，便于排查
-    console.error('[NEXUS] 渲染异常已被 ErrorBoundary 捕获：', error, info)
+    console.error('[Aura] 渲染异常已被 ErrorBoundary 捕获：', error, info)
   }
 
   /** 清除本地数据（保留 UI 偏好）后重载，回到演示数据 */

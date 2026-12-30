@@ -91,7 +91,7 @@ export interface BackupCheck {
 export function checkBackupObject(obj: Record<string, unknown>): BackupCheck {
   const counts: Record<string, number> = {}
   if (typeof obj.version !== 'number') {
-    return { error: '缺少 version 字段，这可能不是 NEXUS 的备份文件', counts }
+    return { error: '缺少 version 字段，这可能不是 Aura 的备份文件', counts }
   }
   if (obj.version > BACKUP_VERSION) {
     return { error: `备份版本 ${obj.version} 高于当前支持的 ${BACKUP_VERSION}，请先升级程序`, counts }
@@ -101,7 +101,7 @@ export function checkBackupObject(obj: Record<string, unknown>): BackupCheck {
   const hasSettings = typeof obj.settings === 'object' && obj.settings !== null
   const hasCollection = COLLECTION_KEYS.some((k) => Array.isArray(obj[k]))
   if (!hasProfile && !hasSettings && !hasCollection) {
-    return { error: '看起来不是 NEXUS 备份：没有个人信息，也没有任何数据集合', counts }
+    return { error: '看起来不是 Aura 备份：没有个人信息，也没有任何数据集合', counts }
   }
 
   for (const key of COLLECTION_KEYS) {

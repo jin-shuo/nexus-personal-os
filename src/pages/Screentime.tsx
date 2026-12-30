@@ -7,6 +7,8 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts'
 import { Card, CardHeader, CardTitle, CardBody, PageHeader, Empty } from '@/components/ui/primitives'
+import { BlurFade } from '@/components/magic/blur-fade'
+import { NumberTicker } from '@/components/magic/number-ticker'
 import { useAppStore } from '@/store/app'
 import { cn } from '@/lib/utils'
 import {
@@ -21,13 +23,16 @@ const todayKey = () => {
 
 /** 顶部那四个数字 */
 function Stat({
-  icon, label, hint, value, sub, tone,
+  icon, label, hint, value, tick, format, sub, tone,
 }: {
   icon: React.ReactNode
   label: string
   /** 附加在标签后面的次要信息（如日期），窄屏隐藏，避免把标签挤掉 */
   hint?: string
   value: string
+  /** 传数字则用 NumberTicker 滚动，format 决定显示形态（如 fmtMinutes） */
+  tick?: number
+  format?: (v: number) => string
   sub?: string
   tone?: string
 }) {
@@ -42,7 +47,9 @@ function Stat({
           {hint && <span className="hidden text-muted/60 sm:inline"> · {hint}</span>}
         </span>
       </div>
-      <div className="mt-2 truncate font-mono text-base font-semibold tracking-tight lg:text-lg">{value}</div>
+      <div className="mt-2 truncate font-mono text-base font-semibold tracking-tight lg:text-lg">
+        {typeof tick === 'number' ? <NumberTicker value={tick} format={format} /> : value}
+      </div>
       {sub && <div className="mt-0.5 truncate text-[11px] text-muted/80" title={sub}>{sub}</div>}
     </Card>
   )
@@ -164,12 +171,15 @@ export default function Screentime() {
       />
 
       {/* 最近一天四个数字。用「最近一天」而不是「今天」，因为 PT 在 23:50 才同步 */}
+      <BlurFade delay={0.04}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
           icon={<Clock3 className="h-3.5 w-3.5" />}
           label="活跃时长"
           hint={today.date}
           value={fmtMinutes(today.activeMinutes)}
+          tick={today.activeMinutes}
+          format={fmtMinutes}
           sub={today.week}
           tone="bg-accent/10 text-accent"
         />
@@ -177,6 +187,8 @@ export default function Screentime() {
           icon={<Gauge className="h-3.5 w-3.5" />}
           label="其中半空闲"
           value={fmtMinutes(today.semiMinutes)}
+          tick={today.semiMinutes}
+          format={fmtMinutes}
           sub={
             today.activeMinutes > 0
               ? `占 ${Math.round((today.semiMinutes / today.activeMinutes) * 100)}%，人在但没在操作`
@@ -198,6 +210,7 @@ export default function Screentime() {
           tone="bg-fg/5 text-muted"
         />
       </div>
+      </BlurFade>
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         {/* 趋势 */}

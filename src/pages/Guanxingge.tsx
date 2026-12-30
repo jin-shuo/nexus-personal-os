@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Sparkles, Star, ChevronDown, ZoomIn, X, ScrollText } from 'lucide-react'
+import { Sparkles, Star, ChevronDown, ZoomIn, X, ScrollText, BookOpen, ChevronsUpDown, ChevronsDownUp, MessageCircle } from 'lucide-react'
 import { Card, Badge, Tabs } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
-import { gxgPages, gxgHrefKey, type GxgBlock, type GxgCard } from '@/lib/gxg'
-import Sanji from '@/pages/Sanji'
+import { gxgPages, gxgPlain, gxgHrefKey, type GxgBlock, type GxgCard, type GxgSection } from '@/lib/gxg'
 import { useAppStore } from '@/store/app'
 
 const RICH = '[&_strong]:font-semibold [&_strong]:text-fg [&_em]:not-italic [&_em]:text-accent'
@@ -374,17 +373,132 @@ function BlockView({
   }
 }
 
+/** 一节内容 = 一个可收起的抽屉：默认白话要点，想核对再展开原表/原文 */
+function AccordionSection({
+  index, title, gist, points, open, onToggle, showOrig, onToggleOrig,
+  origBlocks, section, pageKey, onTab, onZoom, palaceOpen, togglePalace, md, dailyFeeling, dailyTaboo,
+}: {
+  index: number
+  title: string
+  gist: string
+  points: string[]
+  open: boolean
+  onToggle: () => void
+  showOrig: boolean
+  onToggleOrig: () => void
+  origBlocks: GxgSection['blocks']
+  section: GxgSection
+  pageKey: string
+  onTab: (key: string) => void
+  onZoom: (src: string) => void
+  palaceOpen: Record<string, boolean>
+  togglePalace: (key: string) => void
+  md: string
+  dailyFeeling?: TableBlock
+  dailyTaboo?: TableBlock
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <button
+        onClick={onToggle}
+        className="focus-ring flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-fg/[0.025] sm:px-5 sm:py-4"
+      >
+        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-[11px] font-semibold tabular-nums text-accent">
+          {String(index + 1).padStart(2, '0')}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-[14px] font-semibold leading-6 text-fg">{title}</h3>
+            {section.kicker && <span className="rounded bg-fg/[0.05] px-1.5 py-px text-[10px] text-muted/70">{section.kicker}</span>}
+          </div>
+          {gist && <p className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-muted">{gist}</p>}
+        </div>
+        <ChevronDown className={cn('mt-1 h-4 w-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div className="border-t border-line/10 px-4 pb-4 pt-3.5 sm:px-5">
+          <div className="space-y-2">
+            {points.map((p, i) => (
+              <div key={i} className="flex gap-2.5 rounded-xl bg-fg/[0.03] px-3.5 py-2.5">
+                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent/70" />
+                <p className="text-[13px] leading-6 text-fg/85">{p}</p>
+              </div>
+            ))}
+          </div>
+
+          {origBlocks.length > 0 && (
+            <div className="mt-3.5">
+              <button
+                onClick={onToggleOrig}
+                className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line/12 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:bg-fg/[0.04] hover:text-fg"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                {showOrig ? '收起原文与排盘' : '看原文 / 排盘 / 表格'}
+                <ChevronDown className={cn('h-3 w-3 transition-transform', showOrig && 'rotate-180')} />
+              </button>
+              {showOrig && (
+                <div className="mt-3 space-y-3 border-t border-line/10 pt-3">
+                  {origBlocks.map((block, j) => {
+                    if (block === dailyFeeling) {
+                      return <FoldableTable key={j} block={block} label="展开 12 月逐日全表（感情）" highlight={md} />
+                    }
+                    if (block === dailyTaboo) {
+                      return <FoldableTable key={j} block={block} label="展开 12 月全域宜忌全表" highlight={md} />
+                    }
+                    // 32 行逐年大表同样收起，想查某一年再展开
+                    if (pageKey === 'jyotish' && block.type === 'table' && block.head[0] === '年份 · 岁') {
+                      return <FoldableTable key={j} block={block} label="展开 2027—2058 逐年走势全表" />
+                    }
+                    return (
+                      <BlockView
+                        key={j}
+                        block={block}
+                        onTab={onTab}
+                        onZoom={onZoom}
+                        palaceKey={`${pageKey}-${index}-${j}`}
+                        palaceOpen={palaceOpen}
+                        togglePalace={togglePalace}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export default function Guanxingge() {
   const [tab, setTab] = useState('index')
   const [zoom, setZoom] = useState<string | null>(null)
   const [palaceOpen, setPalaceOpen] = useState<Record<string, boolean>>({})
+  // 手风琴抽屉：默认全收起，一次展开一节；「展开全部」才一次全开
+  const [openIdx, setOpenIdx] = useState<number | null>(null)
+  const [allOpen, setAllOpen] = useState(false)
+  const [showOrig, setShowOrig] = useState<Record<number, boolean>>({})
+  const [showTerms, setShowTerms] = useState(false)
   const gxgTabRequest = useAppStore((s) => s.gxgTabRequest)
   const requestGxgTab = useAppStore((s) => s.requestGxgTab)
   useEffect(() => {
-    if (gxgTabRequest) { setTab(gxgTabRequest); requestGxgTab(null) }
+    if (gxgTabRequest) {
+      if (gxgPages.some((p) => p.key === gxgTabRequest)) setTab(gxgTabRequest)
+      requestGxgTab(null)
+    }
   }, [gxgTabRequest, requestGxgTab])
+  const switchTab = (key: string) => {
+    setTab(key)
+    setOpenIdx(null)
+    setAllOpen(false)
+    setShowOrig({})
+    setShowTerms(false)
+  }
   const page = gxgPages.find((p) => p.key === tab) ?? gxgPages[0]
-  const tabs = [...gxgPages.map((p) => ({ key: p.key, label: p.label })), { key: 'sanji', label: '倪师三纪' }]
+  const plain = gxgPlain[page.key]
+  const tabs = gxgPages.map((p) => ({ key: p.key, label: p.label }))
 
   // 吠陀占星的两张 22 行逐日表：摘到首屏做「今日速览」，原表改成折叠
   const dailyFeeling = page.key === 'jyotish'
@@ -403,7 +517,7 @@ export default function Guanxingge() {
             <Sparkles className="h-5 w-5 text-accent" />
             玄学知识库
           </h1>
-          <p className="mt-1 text-sm text-muted">命理档案 · 藏书阁 · 当镜子，不当铁律</p>
+          <p className="mt-1 text-sm text-muted">白话解读 · 原文可展开 · 当镜子，不当铁律</p>
         </div>
         <span className="hidden items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-[11px] text-accent sm:flex">
           <ScrollText className="h-3 w-3" />
@@ -411,14 +525,8 @@ export default function Guanxingge() {
         </span>
       </div>
 
-      <Tabs
-        tabs={tabs}
-        value={tab}
-        onChange={setTab}
-      />
+      <Tabs tabs={tabs} value={tab} onChange={switchTab} />
 
-      {tab === 'sanji' ? <Sanji /> : (
-      <>
       <Card className="p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/10 pb-4">
           <div className="min-w-0">
@@ -427,68 +535,92 @@ export default function Guanxingge() {
           </div>
           <Star className="h-4 w-4 shrink-0 text-accent/50" />
         </div>
-        {page.meta && page.meta.length > 0 ? (
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {page.meta.map((m, i) => (
-              <div key={i} className="flex min-w-0 items-baseline gap-2 rounded-lg bg-fg/[0.035] px-3 py-2">
-                <span className="shrink-0 text-[10px] font-semibold text-accent/80">{m.label}</span>
-                <span className="min-w-0 truncate text-[12px] text-fg/85" title={m.value}>{m.value}</span>
-              </div>
-            ))}
-          </div>
+        {plain?.intro ? (
+          <p className="mt-4 flex gap-2 text-[13px] leading-6 text-fg/85">
+            <MessageCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-accent/70" />
+            <span>{plain.intro}</span>
+          </p>
         ) : page.sub ? (
           <Rich html={page.sub} className="mt-4 text-[13px]" />
         ) : null}
+        {!!plain?.terms?.length && (
+          <div className="mt-3.5">
+            <button
+              onClick={() => setShowTerms((v) => !v)}
+              className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-line/12 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:bg-fg/[0.04] hover:text-fg"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              名词白话对照（{plain.terms.length} 个）
+              <ChevronDown className={cn('h-3 w-3 transition-transform', showTerms && 'rotate-180')} />
+            </button>
+            {showTerms && (
+              <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+                {plain.terms.map((t, i) => (
+                  <div key={i} className="rounded-lg bg-fg/[0.035] px-3 py-2 text-[12px] leading-5">
+                    <span className="font-medium text-accent/90">{t.term}</span>
+                    <span className="mx-1.5 text-muted/40">＝</span>
+                    <span className="text-fg/80">{t.plain}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       {dailyFeeling && dailyTaboo && <DailyDigest feeling={dailyFeeling} taboo={dailyTaboo} />}
 
-      <div className="space-y-9">
-        {page.sections.map((section, i) => (
-          <section key={i} className="space-y-3.5">
-            {(section.kicker || section.title || section.desc) && (
-              <div>
-                {section.kicker && (
-                  <p className="mb-2 inline-flex rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">
-                    {section.kicker}
-                  </p>
-                )}
-                {section.title && <h2 className="text-[17px] font-semibold tracking-tight">{section.title}</h2>}
-                {section.desc && <Rich html={section.desc} className="mt-1.5 text-[12px] text-muted" />}
-              </div>
-            )}
-            <div className="space-y-3">
-              {section.blocks.map((block, j) => {
-                if (block === dailyFeeling) {
-                  return <FoldableTable key={j} block={block} label="展开 12 月逐日全表（感情）" highlight={md} />
-                }
-                if (block === dailyTaboo) {
-                  return <FoldableTable key={j} block={block} label="展开 12 月全域宜忌全表" highlight={md} />
-                }
-                // 32 行逐年大表同样收起，想查某一年再展开
-                if (page.key === 'jyotish' && block.type === 'table' && block.head[0] === '年份 · 岁') {
-                  return <FoldableTable key={j} block={block} label="展开 2027—2058 逐年走势全表" />
-                }
-                return (
-                  <BlockView
-                    key={j}
-                    block={block}
-                    onTab={setTab}
-                    onZoom={setZoom}
-                    palaceKey={`${page.key}-${i}-${j}`}
-                    palaceOpen={palaceOpen}
-                    togglePalace={(key) => setPalaceOpen((s) => ({ ...s, [key]: !s[key] }))}
-                  />
-                )
-              })}
-            </div>
-          </section>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-muted">点标题展开一节，默认讲白话；要核原表、原图再点「看原文」</p>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => { setAllOpen(true); setOpenIdx(null) }}
+            className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line/12 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:bg-fg/[0.04] hover:text-fg"
+          >
+            <ChevronsUpDown className="h-3.5 w-3.5" /> 展开全部
+          </button>
+          <button
+            onClick={() => { setAllOpen(false); setOpenIdx(null) }}
+            className="focus-ring inline-flex items-center gap-1 rounded-lg border border-line/12 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:bg-fg/[0.04] hover:text-fg"
+          >
+            <ChevronsDownUp className="h-3.5 w-3.5" /> 全部收起
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        {page.sections.map((section, i) => {
+          const sp = plain?.sections[i]
+          return (
+            <AccordionSection
+              key={i}
+              index={i}
+              title={sp?.title || section.title || `${page.label} · 第 ${i + 1} 节`}
+              gist={sp?.gist || section.desc || ''}
+              points={sp?.points || []}
+              open={allOpen || openIdx === i}
+              onToggle={() => {
+                if (allOpen) { setAllOpen(false); setOpenIdx(i); return }
+                setOpenIdx((v) => (v === i ? null : i))
+              }}
+              showOrig={!!showOrig[i]}
+              onToggleOrig={() => setShowOrig((s) => ({ ...s, [i]: !s[i] }))}
+              origBlocks={section.blocks}
+              section={section}
+              pageKey={page.key}
+              onTab={switchTab}
+              onZoom={setZoom}
+              palaceOpen={palaceOpen}
+              togglePalace={(key) => setPalaceOpen((s) => ({ ...s, [key]: !s[key] }))}
+              md={md}
+              dailyFeeling={dailyFeeling}
+              dailyTaboo={dailyTaboo}
+            />
+          )
+        })}
       </div>
 
       <p className="pb-2 text-center text-[11px] text-muted/60">{page.footer}</p>
-      </>
-      )}
 
       <Dialog
         open={!!zoom}

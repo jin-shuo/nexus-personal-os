@@ -86,6 +86,7 @@ const APP_LABEL_EXACT: Record<string, string> = {
   // —— 本机实际出现过的 ——
   msedge: 'Edge 浏览器',
   nexus: 'NEXUS',
+  aura: 'Aura',
   'workbuddy-app': 'WorkBuddy',
   workbuddy: 'WorkBuddy',
   explorer: '资源管理器',
@@ -185,6 +186,8 @@ const APP_LABEL_EXACT: Record<string, string> = {
 const APP_LABEL_RULES: [RegExp, string][] = [
   [/^nexus-\d[\d.]*(-setup|-x64|\.\d+)?$/i, 'NEXUS 安装程序'],
   [/^nexus-/i, 'NEXUS'],
+  [/^aura-\d[\d.]*(-setup|-x64|\.\d+)?$/i, 'Aura 安装程序'],
+  [/^aura-/i, 'Aura'],
   [/^workbuddy/i, 'WorkBuddy'],
   [/^procrastitracker/i, 'ProcrastiTracker'],
 ]

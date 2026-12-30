@@ -25,7 +25,7 @@ if (archive.skipped) {
   console.log(`  归档：${archive.files} 篇，新增 ${archive.added}，更新 ${archive.updated}，${archive.changed ? '已更新' : '无变化'}，最新 ${archive.latest || '无'}`)
 }
 if (douyin.skipped) {
-  console.log('  抖音：跳过（源目录不存在，保留已有数据）')
+  console.log('  抖音：跳过（无有效账本 JSON，保留已有数据）')
 } else {
   console.log(`  抖音：${douyin.days} 天，${douyin.changed ? '已更新' : '无变化'}，最新 ${douyin.latest || '无'}`)
 }

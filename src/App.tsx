@@ -8,6 +8,8 @@ import Archive from '@/pages/Archive'
 import AIStudio from '@/pages/AIStudio'
 import DouyinTimeline from '@/pages/DouyinTimeline'
 import Screentime from '@/pages/Screentime'
+import WechatAnalysis from '@/pages/WechatAnalysis'
+import Sanji from '@/pages/Sanji'
 import Guanxingge from '@/pages/Guanxingge'
 import BookCollection from '@/pages/BookCollection'
 import Tools from '@/pages/Tools'
@@ -25,6 +27,8 @@ function renderPage(page: Page) {
     case 'ai': return <AIStudio />
     case 'douyin': return <DouyinTimeline />
     case 'screentime': return <Screentime />
+    case 'wechat': return <WechatAnalysis />
+    case 'sanji': return <Sanji />
     case 'gxg': return <Guanxingge />
     case 'bookcase': return <BookCollection />
     case 'tools': return <Tools />

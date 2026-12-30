@@ -33,6 +33,14 @@ try {
   console.error('[preload] 电脑用时预取失败', e && e.message)
 }
 
+/** 微信分析：每日归档自动导出的聊天记录聚合（只含统计，不含消息原文） */
+let wechatBundle = { ok: false, recent: { rooms: [], hours: Array(24).fill(0), types: [], days: [] }, digests: [], longTerm: null }
+try {
+  wechatBundle = ipcRenderer.sendSync('nexus:wechat:meta-sync') || wechatBundle
+} catch (e) {
+  console.error('[preload] 微信分析预取失败', e && e.message)
+}
+
 contextBridge.exposeInMainWorld('nexusDesktop', {
   isDesktop: true,
   versions: {
@@ -61,6 +69,12 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   screentimeBundle,
   reloadScreentime: () => ipcRenderer.invoke('nexus:screentime:meta'),
   screentimeDir: () => ipcRenderer.invoke('nexus:screentime:dir'),
+  /** 启动时预取的微信统计快照 */
+  wechatBundle,
+  reloadWechat: () => ipcRenderer.invoke('nexus:wechat:meta'),
+  wechatDir: () => ipcRenderer.invoke('nexus:wechat:dir'),
+  /** 按日期 / 群聊 / 人查原文（只读本机，返回给当前页面） */
+  wechatMessages: (query) => ipcRenderer.invoke('nexus:wechat:messages', query),
   /** 备份：系统「另存为」/「打开」对话框 */
   saveBackup: (text, defaultName) => ipcRenderer.invoke('nexus:backup:save', { text, defaultName }),
   openBackup: () => ipcRenderer.invoke('nexus:backup:open'),

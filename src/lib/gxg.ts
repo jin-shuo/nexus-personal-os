@@ -1,4 +1,18 @@
 import rawPages from '@/data/gxg/pages.json'
+import rawPlain from '@/data/gxg/plain.json'
+
+/** 六个页签的大白话版本，与 pages.json 的 sections 一一对应 */
+export interface GxgPlainSection {
+  title: string
+  gist: string
+  points: string[]
+}
+export interface GxgPlainPage {
+  intro: string
+  sections: GxgPlainSection[]
+  terms?: { term: string; plain: string }[]
+}
+export const gxgPlain: Record<string, GxgPlainPage> = rawPlain as unknown as Record<string, GxgPlainPage>
 
 /** 由 scripts 一次性从玄学知识库静态站抽取的结构化内容，只读，不进 localStorage */
 export interface GxgCard {

@@ -21,7 +21,7 @@ import { loadPrivacyRules, makeScrubber, scrubDeep } from './lib/privacy.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const DOUYIN_SRC = process.env.DOUYIN_DAILY_SRC ||
-  'C:/Users/Administrator/Desktop/AI工作台/Workbuddy分身/长任务/douyin_keeper/data/daily'
+  'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/抖音时间线/douyin_keeper/data/daily'
 
 /**
  * 桌面版（exe）直读的本地账本目录。
@@ -222,6 +222,14 @@ export function syncDouyin({
 
   days.sort((a, b) => a.date.localeCompare(b.date))
 
+  // 安全阀：源目录没有有效账本 JSON 时绝不覆写 days.json / deep.json / items 与镜像，
+  // 否则会把桌面版 NEXUS 已有的历史抖音数据清空。
+  if (!days.length) {
+    stats.total = files.length
+    stats.skipped = true
+    return stats
+  }
+
   // 视频明细按天写入 src/data/douyin/items/，由页面用 import.meta.glob 动态加载。
   // 放在 src 而不是只放 public：静态资源在部分网络环境会拿不到（403/代理拦截），
   // 而打包成独立 chunk 由 JS 加载，不依赖 sharecode 拼接。
@@ -317,7 +325,10 @@ function mirrorLocal({ daysFile, deepFile, itemsByDate, mirrorDir }) {
 }
 
 function report(s) {
-  if (s.skipped) return
+  if (s.skipped) {
+    console.log(`抖音同步跳过：源 ${s.total} 份无有效账本 JSON，保留已有数据`)
+    return
+  }
   const itemDays = s.itemDays ? `，含视频明细 ${s.itemDays} 天` : ''
   const deep = s.deep ? `，深度吸收 ${s.deep} 条` : ''
   console.log(`抖音同步完成：源 ${s.total} 份，有效 ${s.days} 天${itemDays}${deep}，${s.added ? '新建' : s.updated ? '已更新' : '无变化'}，最新 ${s.latest || '无'}`)

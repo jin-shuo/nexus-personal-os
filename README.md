@@ -1,4 +1,4 @@
-# NEXUS — Personal Intelligence System
+# Aura — Personal Intelligence System
 
 一个只给自己用的个人情报系统：把每天的生活记录、注意力账本、学习进度和知识笔记，
 收进同一个入口。前端是纯静态的 React 应用，数据在构建时由本地脚本从各种源头同步进来，

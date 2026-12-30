@@ -33,6 +33,8 @@ export interface ScreentimeBundle {
   error?: string
 }
 
+import type { WechatSnapshot, WechatMessage, WechatMessageQuery, WechatMessageResult } from '@/lib/wechat'
+
 export interface NexusDesktopBridge {
   isDesktop: true
   versions: { electron: string; chrome: string; node: string }
@@ -51,6 +53,12 @@ export interface NexusDesktopBridge {
   screentimeBundle: ScreentimeBundle
   reloadScreentime: () => Promise<ScreentimeBundle>
   screentimeDir: () => Promise<{ dir: string }>
+  /** preload 在页面脚本前预取的微信统计快照 */
+  wechatBundle: WechatSnapshot
+  reloadWechat: () => Promise<WechatSnapshot>
+  wechatDir: () => Promise<{ dir: string }>
+  /** 按日期 / 群聊 / 人查原文（桌面版本机只读） */
+  wechatMessages: (query: WechatMessageQuery) => Promise<WechatMessageResult>
   saveBackup: (text: string, defaultName: string) => Promise<{
     ok: boolean; path?: string; canceled?: boolean; error?: string
   }>
@@ -58,7 +66,7 @@ export interface NexusDesktopBridge {
     ok: boolean; path?: string; text?: string; size?: number; canceled?: boolean; error?: string
   }>
   appInfo: () => Promise<{
-    version: string; userData: string; archiveDir: string; douyinDir: string; screentimeDir: string
+    version: string; userData: string; archiveDir: string; douyinDir: string; screentimeDir: string; wechatDir: string
     dist: string; electron: string; chrome: string
   }>
   openUserData: () => Promise<void>

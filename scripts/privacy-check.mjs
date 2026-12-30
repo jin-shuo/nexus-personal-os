@@ -24,6 +24,7 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: ROOT, encod
 /** 绝不允许出现在公开仓库里的路径（正则匹配 git 路径） */
 const FORBIDDEN_PATHS = [
   [/^src\/data\/gxg\/pages\.json$/, '玄学命理正文（含逐日感情、财务、出生地）'],
+  [/^src\/data\/gxg\/plain\.json$/, '玄学纯文本版（含真实出生时辰与出生地坐标）'],
   [/^src\/data\/douyin-insights\//, '抖音逐日视频主旨解析'],
   [/^src\/data\/diary\//, 'Obsidian 日记投影'],
   [/^src\/data\/douyin\/(days|deep)\.json$/, '抖音账本明细'],
@@ -31,6 +32,7 @@ const FORBIDDEN_PATHS = [
   [/^src\/data\/screentime\//, '电脑用时（作息与程序习惯）'],
   [/^src\/data\/privacy-rules\.json$/, '脱敏词典（真实姓名）'],
   [/^src\/data\/bookmarks\.json$/, '浏览器书签'],
+  [/^src\/data\/wechat\/summary\.json$/, '微信会话统计快照（含真实会话名与人名）'],
   [/^public\/sanji\/corpus\.json$/, '三纪付费课程语料'],
   [/^scripts\/gxg-add-jyotish\.mjs$/, '生成脚本写死了出生地与财务'],
   [/^release\d*\//, '打包产物内嵌私人 dist'],
@@ -85,7 +87,13 @@ try {
     if (!fs.existsSync(full)) continue
     let text = ''
     try { text = fs.readFileSync(full, 'utf8') } catch { continue }
-    const found = SUSPECT_WORDS.filter((w) => text.includes(w))
+    // 「手机号」出现在「打码 / 脱敏」这类说明文案里属于误报，按行跳过；
+    // 其余词以及不带脱敏说明的「手机号」仍严格命中。
+    const lines = text.split(/\r?\n/)
+    const found = SUSPECT_WORDS.filter((w) =>
+      w === '手机号'
+        ? lines.some((l) => l.includes(w) && !/打码|脱敏/.test(l))
+        : text.includes(w))
     if (found.length) wordHits.push([f, found])
   }
   if (wordHits.length) {

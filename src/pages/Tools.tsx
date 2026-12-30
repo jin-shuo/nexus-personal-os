@@ -43,7 +43,7 @@ export default function Tools() {
 
 /* ================= 文本工具 ================= */
 
-const SAMPLE = `NEXUS 工具箱
+const SAMPLE = `Aura 工具箱
 第一行  有  多余空格
 第一行  有  多余空格
 

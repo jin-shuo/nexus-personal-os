@@ -33,16 +33,20 @@ const STACK = ['React 18', 'TypeScript', 'Vite', 'Tailwind CSS', 'Framer Motion'
 export default function About() {
   return (
     <div className="space-y-5">
-      <PageHeader title="关于 NEXUS" subtitle="设计理念、模块说明与数据边界" />
+      <PageHeader title="关于 Aura" subtitle="设计理念、模块说明与数据边界" />
 
       {/* Hero */}
       <Card className="overflow-hidden">
         <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-accent/70 shadow-lg shadow-accent/20">
-            <span className="text-2xl font-bold text-white">N</span>
+            <svg viewBox="0 0 64 64" className="h-9 w-9 text-white" aria-hidden="true">
+              <ellipse cx="32" cy="32" rx="20" ry="8.4" fill="none" stroke="currentColor" strokeWidth="3" transform="rotate(-28 32 32)" />
+              <circle cx="49.6" cy="22.6" r="3.8" fill="#f2c66d" />
+              <circle cx="32" cy="32" r="2.2" fill="currentColor" />
+            </svg>
           </div>
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">NEXUS</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Aura</h2>
             <p className="mt-1 font-mono text-xs text-muted">Personal Intelligence System · V1.0</p>
           </div>
           <p className="max-w-md text-sm leading-7 text-fg/80">
@@ -51,7 +55,7 @@ export default function About() {
             <span className="text-muted">认识自己，理解世界，构建自己的未来。</span>
           </p>
           <p className="max-w-lg text-xs leading-6 text-muted">
-            NEXUS 不是一个笔记软件，也不是一个待办清单。它是一个以人为中心、AI 为辅助的个人数字操作系统——
+            Aura 不是一个笔记软件，也不是一个待办清单。它是一个以人为中心、AI 为辅助的个人数字操作系统——
             把执行、技术、注意力与知识放进同一个连贯的空间，让长期主义变得可以操作。
           </p>
         </div>

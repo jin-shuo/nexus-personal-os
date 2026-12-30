@@ -40,7 +40,7 @@
   },
   "build": {
     "appId": "com.jinshuo.nexus",
-    "productName": "NEXUS",
+    "productName": "Aura",
     "directories": {
       "output": "release"
     },
@@ -69,14 +69,14 @@
           ]
         }
       ],
-      "artifactName": "NEXUS-${version}-setup.${ext}"
+      "artifactName": "Aura-${version}-setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "NEXUS"
+      "shortcutName": "Aura"
     }
   }
 }

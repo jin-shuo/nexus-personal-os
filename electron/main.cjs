@@ -1,5 +1,5 @@
 /**
- * NEXUS 桌面版主进程
+ * Aura 桌面版主进程
  *
  * 为什么不用 file:// 直接打开 dist：
  *   1) file:// 下 /assets/xxx.js 会被解析到盘根 → 白屏；
@@ -14,6 +14,8 @@ const path = require('node:path')
 const fs = require('node:fs')
 const fsp = require('node:fs/promises')
 const { pathToFileURL } = require('node:url')
+const { buildWechatSnapshot, queryWechatMessages, DEFAULT_OUT_DIR: DEFAULT_WECHAT_DIR, DEFAULT_ANALYSIS_DIR: DEFAULT_WECHAT_ANALYSIS_DIR } =
+  require(path.join(__dirname, '..', 'scripts', 'lib', 'wechat-core.cjs'))
 
 const isDev = !app.isPackaged
 /** 打包后 dist 作为 extraResources 放在 asar 外，走真实文件路径，避免 asar 读取的边界问题 */
@@ -157,6 +159,9 @@ function createWindow() {
   const state = loadWindowState()
 
   mainWindow = new BrowserWindow({
+    icon: isDev
+      ? path.join(__dirname, '..', 'build', 'icon.ico')
+      : path.join(process.resourcesPath, 'aura.ico'),
     width: state.width,
     height: state.height,
     x: state.x,
@@ -166,7 +171,7 @@ function createWindow() {
     backgroundColor: '#0b0d12',
     show: false,
     autoHideMenuBar: true,
-    title: 'NEXUS',
+    title: 'Aura',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -307,18 +312,30 @@ function createWindow() {
 
 /* ---------------- IPC ---------------- */
 /** 读归档目录，返回每天一份 md 原文；同步与异步两个入口共用
- *  日记按册分文件夹（大学日记 / 高中日记），每日归档只取「大学日记」这一册，
- *  不把高中散记混进来。若目录本身直接放着日期 md（旧配置），仍照旧读根目录。 */
+ *  日记按册分文件夹时自动取最新日期最大的一册（大学日记 / 高中日记 / 以后新增的分册），
+ *  不把旧册散记混进来。若目录本身直接放着日期 md（旧配置），仍照旧读根目录。 */
 function readArchive() {
   const dir = archiveDir()
   try {
     if (!fs.existsSync(dir)) return { ok: false, error: `归档目录不存在：${dir}` }
     const isDate = (f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)
-    // 优先「大学日记」子册；没有再退回根目录
     let scanDir = dir
-    const college = path.join(dir, '大学日记')
-    if (fs.existsSync(college) && fs.readdirSync(college).some(isDate)) {
-      scanDir = college
+    let bestLatest = ''
+    if (!fs.readdirSync(dir).some(isDate)) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        let names
+        try {
+          names = fs.readdirSync(path.join(dir, entry.name)).filter(isDate).sort()
+        } catch {
+          continue
+        }
+        const latest = names.at(-1)?.slice(0, 10) || ''
+        if (latest > bestLatest) {
+          bestLatest = latest
+          scanDir = path.join(dir, entry.name)
+        }
+      }
     }
     const names = fs.readdirSync(scanDir).filter(isDate).sort()
     const items = names.map((name) => ({
@@ -397,12 +414,27 @@ function readDouyinItems(date) {
   }
 }
 
+/**
+ * 微信分析：读每日自动化已经导出的聊天记录与摘要，压成只含统计的快照。
+ * 消息原文不进页面、不进 localStorage。
+ */
+function readWechatMeta() {
+  try {
+    return buildWechatSnapshot({
+      outDir: readJson(CONFIG_FILE(), {}).wechatDir || DEFAULT_WECHAT_DIR,
+      analysisDir: DEFAULT_WECHAT_ANALYSIS_DIR,
+    })
+  } catch (e) {
+    return { ok: false, error: e.message, recent: { rooms: [], hours: Array(24).fill(0), types: [], days: [] }, digests: [], longTerm: null }
+  }
+}
+
 function setupIpc() {
   // 导出：走系统「另存为」，比浏览器下载更适合桌面
   ipcMain.handle('nexus:backup:save', async (event, payload) => {
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
-      title: '保存 NEXUS 备份',
+      title: '保存 Aura 备份',
       defaultPath: payload?.defaultName || 'nexus-backup.json',
       filters: [{ name: 'JSON 备份', extensions: ['json'] }],
     })
@@ -429,7 +461,7 @@ function setupIpc() {
 
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: '选择 NEXUS 备份文件',
+      title: '选择 Aura 备份文件',
       properties: ['openFile'],
       filters: [{ name: 'JSON 备份', extensions: ['json'] }],
     })
@@ -480,6 +512,25 @@ function setupIpc() {
   })
   ipcMain.handle('nexus:screentime:dir', () => ({ dir: screentimeDir() }))
 
+  // 微信分析：启动预取一份统计快照，页面可按需重新读取
+  ipcMain.handle('nexus:wechat:meta', () => readWechatMeta())
+  ipcMain.on('nexus:wechat:meta-sync', (event) => {
+    event.returnValue = readWechatMeta()
+  })
+  ipcMain.handle('nexus:wechat:dir', () => ({ dir: readJson(CONFIG_FILE(), {}).wechatDir || DEFAULT_WECHAT_DIR }))
+  // 原文按需查询：只读本机原始记录，只把结果返回给当前页面，不落盘
+  ipcMain.handle('nexus:wechat:messages', (_event, query) => {
+    try {
+      return queryWechatMessages({
+        ...(query && typeof query === 'object' ? query : {}),
+        outDir: readJson(CONFIG_FILE(), {}).wechatDir || DEFAULT_WECHAT_DIR,
+        analysisDir: DEFAULT_WECHAT_ANALYSIS_DIR,
+      })
+    } catch (e) {
+      return { ok: false, error: e.message, total: 0, messages: [], hasMore: false }
+    }
+  })
+
   ipcMain.handle('nexus:douyin:pick-dir', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -500,6 +551,7 @@ function setupIpc() {
     archiveDir: archiveDir(),
     douyinDir: douyinDir(),
     screentimeDir: screentimeDir(),
+    wechatDir: readJson(CONFIG_FILE(), {}).wechatDir || DEFAULT_WECHAT_DIR,
     dist: DIST,
     electron: process.versions.electron,
     chrome: process.versions.chrome,
@@ -522,6 +574,8 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
+    // 显示名改为 Aura 后，显式锁住 userData，避免 productName 变化导致旧 localStorage / 配置失联
+    app.setPath('userData', path.join(app.getPath('appData'), 'nexus-personal-intelligence-system'))
     app.setAppUserModelId('com.jinshuo.nexus')
     Menu.setApplicationMenu(null)
     registerAppProtocol()

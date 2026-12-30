@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Bot, Video, Sparkles, BookMarked,
   Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
-  ClipboardList, AlertCircle, ChevronRight, Wrench, CalendarRange, MonitorSmartphone,
+  ClipboardList, AlertCircle, ChevronRight, Wrench, CalendarRange, MonitorSmartphone, MessageCircle,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
@@ -27,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
   { key: 'screentime', label: '电脑用时', en: 'Screen Time', icon: <MonitorSmartphone className="h-[18px] w-[18px]" /> },
+  { key: 'wechat', label: '微信分析', en: 'WeChat Analysis', icon: <MessageCircle className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
   { key: 'bookcase', label: '藏书阁', en: 'Bookcase', icon: <BookMarked className="h-[18px] w-[18px]" /> },
   { key: 'tools', label: '工具箱', en: 'Tools', icon: <Wrench className="h-[18px] w-[18px]" /> },
@@ -74,18 +75,22 @@ function useVisibleNav(): NavItem[] {
 const BOTTOM_ITEMS: NavItem[] = [
 
   { key: 'settings', label: '设置', en: 'Settings', icon: <Settings className="h-[18px] w-[18px]" /> },
-  { key: 'about', label: '关于 NEXUS', en: 'About NEXUS', icon: <Info className="h-[18px] w-[18px]" /> },
+  { key: 'about', label: '关于 Aura', en: 'About Aura', icon: <Info className="h-[18px] w-[18px]" /> },
 ]
 
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent/70 shadow-sm">
-        <span className="text-[15px] font-bold text-white">N</span>
+        <svg viewBox="0 0 64 64" className="h-6 w-6 text-white" aria-hidden="true">
+          <ellipse cx="32" cy="32" rx="20" ry="8.4" fill="none" stroke="currentColor" strokeWidth="3.4" transform="rotate(-28 32 32)" />
+          <circle cx="49.6" cy="22.6" r="3.8" fill="#f2c66d" />
+          <circle cx="32" cy="32" r="2.2" fill="currentColor" />
+        </svg>
       </div>
       {!collapsed && (
         <div className="leading-tight">
-          <div className="text-[15px] font-semibold tracking-tight">NEXUS</div>
+          <div className="text-[15px] font-semibold tracking-tight">Aura</div>
           <div className="text-[10px] text-muted">个人智能系统</div>
         </div>
       )}

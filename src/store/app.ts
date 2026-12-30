@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware'
  * 也作为 Page 传入（所以这里用 string 兜底，App.tsx 会分流）。
  */
 export type Page =
-  | 'overview' | 'archive' | 'ai' | 'douyin' | 'screentime' | 'gxg' | 'bookcase' | 'tools'
+  | 'overview' | 'archive' | 'ai' | 'douyin' | 'screentime' | 'wechat' | 'gxg' | 'bookcase' | 'tools'
   | 'settings' | 'about' | (string & {})
 
 export type Theme = 'light' | 'dark'
