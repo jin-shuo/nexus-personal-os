@@ -55,6 +55,9 @@ public/sanji/corpus.json
 
 # 工作区记忆
 .workbuddy/
+.workbuddy-ai/
+# 过程记录与备份（本地督促，不入库）
+过程记录与备份-*/
 
 # 微信聊天统计快照：含真实会话名与人名，仅桌面版本机读取
 src/data/wechat/summary.json
