@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Sparkles, Star, ChevronDown, ZoomIn, X, ScrollText, BookOpen, ChevronsUpDown, ChevronsDownUp, MessageCircle } from 'lucide-react'
 import { Card, Badge, Tabs } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { gxgPages, gxgPlain, gxgHrefKey, type GxgBlock, type GxgCard, type GxgSection } from '@/lib/gxg'
-import { useAppStore } from '@/store/app'
 
 const RICH = '[&_strong]:font-semibold [&_strong]:text-fg [&_em]:not-italic [&_em]:text-accent'
 
@@ -27,7 +26,7 @@ const todayMD = () => {
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** 今日速览：把两张逐日表里「今天」那一行摘到第一屏，不用再翻 22 行 */
+/** 今日速览：把两张逐日表里「今天」那一行摘到第一屏，不用再翻整张表 */
 function DailyDigest({ feeling, taboo }: { feeling: TableBlock; taboo: TableBlock }) {
   const dates = feeling.rows.map((r) => rowDay(r[0])).filter(Boolean)
   const today = todayMD()
@@ -481,14 +480,6 @@ export default function Guanxingge() {
   const [allOpen, setAllOpen] = useState(false)
   const [showOrig, setShowOrig] = useState<Record<number, boolean>>({})
   const [showTerms, setShowTerms] = useState(false)
-  const gxgTabRequest = useAppStore((s) => s.gxgTabRequest)
-  const requestGxgTab = useAppStore((s) => s.requestGxgTab)
-  useEffect(() => {
-    if (gxgTabRequest) {
-      if (gxgPages.some((p) => p.key === gxgTabRequest)) setTab(gxgTabRequest)
-      requestGxgTab(null)
-    }
-  }, [gxgTabRequest, requestGxgTab])
   const switchTab = (key: string) => {
     setTab(key)
     setOpenIdx(null)
@@ -500,7 +491,7 @@ export default function Guanxingge() {
   const plain = gxgPlain[page.key]
   const tabs = gxgPages.map((p) => ({ key: p.key, label: p.label }))
 
-  // 吠陀占星的两张 22 行逐日表：摘到首屏做「今日速览」，原表改成折叠
+  // 吠陀占星的两张逐日表（按月替换，2027-01 起 31 行）：摘到首屏做「今日速览」，原表改成折叠
   const dailyFeeling = page.key === 'jyotish'
     ? (page.sections[4]?.blocks.find((b) => b.type === 'table' && b.head.includes('当天天气')) as TableBlock | undefined)
     : undefined

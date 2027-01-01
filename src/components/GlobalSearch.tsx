@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import {
   Bot, Sparkles, FlaskConical, Search, CornerDownLeft, Cpu, Video,
-  ClipboardList, Target, FolderKanban,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
@@ -25,30 +24,7 @@ interface SearchEntry {
 function buildIndex(): SearchEntry[] {
   const d = useDataStore.getState()
   const entries: SearchEntry[] = []
-  // 执行台已下线：任务 / 目标 / 项目仍然可搜，落到总览（点开后就地编辑）
-  for (const t of d.tasks) {
-    if (t.done) continue
-    entries.push({
-      id: `task-${t.id}`, type: '任务', icon: <ClipboardList className="h-4 w-4" />,
-      title: t.title, sub: [t.dueDate ? `截止 ${t.dueDate}` : '未排期', t.note].filter(Boolean).join(' · '),
-      page: 'overview', updatedAt: t.createdAt,
-    })
-  }
-  for (const g of d.goals) {
-    if (g.progress >= 100) continue
-    entries.push({
-      id: `goal-${g.id}`, type: '目标', icon: <Target className="h-4 w-4" />,
-      title: g.title, sub: `${g.progress}% · ${g.description || '长期目标'}`,
-      page: 'overview', updatedAt: g.createdAt,
-    })
-  }
-  for (const p of d.projects) {
-    entries.push({
-      id: `project-${p.id}`, type: '项目', icon: <FolderKanban className="h-4 w-4" />,
-      title: p.title, sub: `${p.progress}% · ${p.description || '项目'}`,
-      page: 'overview', updatedAt: p.updatedAt,
-    })
-  }
+  // 总览已下线：任务 / 目标 / 项目不再有展示页，也不进搜索索引（数据仍保留在本地）
   for (const p of d.prompts) {
     entries.push({
       id: `prompt-${p.id}`, type: 'Prompt', icon: <Sparkles className="h-4 w-4" />,
@@ -108,9 +84,6 @@ export function GlobalSearch() {
   // 原实现用 thoughts.length + tasks.length + journals.length 作为版本号，
   // 导致“改课程名 / 改项目进度 / 改目标 / 改时间线”都不会刷新索引（真实 bug）。
   // 日记已从网站下线（只保留记忆文档与 Obsidian），不再参与索引。
-  const tasks = useDataStore((s) => s.tasks)
-  const goals = useDataStore((s) => s.goals)
-  const projects = useDataStore((s) => s.projects)
   const prompts = useDataStore((s) => s.prompts)
   const experiments = useDataStore((s) => s.experiments)
   const aiModels = useDataStore((s) => s.aiModels)
@@ -119,7 +92,7 @@ export function GlobalSearch() {
   const index = useMemo(
     () => buildIndex(),
     // buildIndex 内部从 getState() 取最新数据，这些引用仅作为“数据已变”的信号
-    [tasks, goals, projects, prompts, experiments, aiModels, agents],
+    [prompts, experiments, aiModels, agents],
   )
 
   // 用 deferred 值查询：输入框保持即时响应，重活降低优先级
@@ -173,7 +146,7 @@ export function GlobalSearch() {
               setActiveIdx(0) // 原来靠 useEffect([query]) 重置，等于每次按键多一次渲染
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索任务、目标、Prompt、玄学知识库…"
+            placeholder="搜索 Prompt、玄学知识库、抖音账本…"
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted/70"
           />
           {/* 触屏设备没有 Esc 键，移动端隐藏这个提示，把宽度让给输入框 */}
@@ -184,7 +157,7 @@ export function GlobalSearch() {
             <div className="px-4 py-8 text-center text-xs text-muted">
               输入关键词，搜索 Aura 中的所有内容
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-                {['任务', '目标', 'Prompt', '玄学知识库'].map((t) => (
+                {['Prompt', '玄学知识库', '抖音账本'].map((t) => (
                   <span key={t} className="rounded-full bg-fg/5 px-2 py-0.5">{t}</span>
                 ))}
               </div>

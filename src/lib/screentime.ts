@@ -232,6 +232,93 @@ export function fmtMinutes(v: number): string {
   return rest ? `${h} 小时 ${rest} 分` : `${h} 小时`
 }
 
+/* ---------- 浏览器窗口标题明细（桌面版只读本机 titles.json） ---------- */
+
+export interface ScreentimeTitleItem {
+  title: string
+  minutes: number
+  keys: number
+  clicks: number
+}
+
+export interface ScreentimeSiteItem {
+  site: string
+  minutes: number
+  keys?: number
+  clicks?: number
+}
+
+export interface ScreentimeTitlesApp {
+  app: string
+  minutes: number
+  titles: ScreentimeTitleItem[]
+  sites?: ScreentimeSiteItem[]
+}
+
+export interface ScreentimeTitlesDay {
+  date: string
+  apps: ScreentimeTitlesApp[]
+}
+
+export interface ScreentimeTitlesResult {
+  ok?: boolean
+  dir?: string
+  days?: ScreentimeTitlesDay[]
+  count?: number
+  latest?: string
+  error?: string
+}
+
+/** 模块级缓存：titles.json 只读一次 */
+let titlesCache: ScreentimeTitlesResult | null = null
+let titlesPending: Promise<ScreentimeTitlesResult> | null = null
+
+export async function loadScreentimeTitles(force = false): Promise<ScreentimeTitlesResult> {
+  if (!force && titlesCache) return titlesCache
+  if (!force && titlesPending) return titlesPending
+  const desktop = (
+    globalThis as { nexusDesktop?: { screentimeTitles?: () => Promise<ScreentimeTitlesResult> } }
+  ).nexusDesktop
+  if (!desktop?.screentimeTitles) {
+    return { ok: false, days: [], error: '网页版没有本机文件读取权限，窗口标题明细只在桌面版可看' }
+  }
+  titlesPending = desktop.screentimeTitles().then((res) => {
+    titlesCache = res && typeof res === 'object' ? res : { ok: false, days: [], error: '读取失败' }
+    return titlesCache
+  }).catch((e) => {
+    titlesPending = null
+    return { ok: false, days: [], error: (e as Error)?.message || '读取失败' }
+  })
+  return titlesPending
+}
+
+/** 某天某浏览器的标题明细（app 按小写进程名对上） */
+export function findTitlesFor(
+  res: ScreentimeTitlesResult | null,
+  date: string,
+  appName: string,
+): ScreentimeTitleItem[] {
+  const day = res?.days?.find((d) => d.date === date)
+  const app = day?.apps?.find((a) => a.app.toLowerCase() === appName.toLowerCase())
+  return app?.titles || []
+}
+
+/** 某天某浏览器的站点归类汇总（B站 / 知乎 / AI 对话…），按分钟降序 */
+export function findSitesFor(
+  res: ScreentimeTitlesResult | null,
+  date: string,
+  appName: string,
+): ScreentimeSiteItem[] {
+  const day = res?.days?.find((d) => d.date === date)
+  const app = day?.apps?.find((a) => a.app.toLowerCase() === appName.toLowerCase())
+  return app?.sites || []
+}
+
+/** 是否值得给这个 app 加展开按钮：只对浏览器（进程名前缀匹配现有 browse 分类） */
+export function isBrowserApp(name: string): boolean {
+  return appKind(name) === 'browse'
+}
+
 export function fmtClockShort(clock: string): string {
   return clock || '—'
 }

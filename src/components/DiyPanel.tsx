@@ -1,29 +1,20 @@
 import { useState } from 'react'
 import {
   SlidersHorizontal, Eye, EyeOff, ArrowUp, ArrowDown, Pencil, Check, X,
-  Plus, Trash2, Puzzle, LayoutGrid, ListPlus, RotateCcw,
+  Plus, Trash2, Puzzle, ListPlus,
 } from 'lucide-react'
 import { Card, CardBody, Button, Input, Label, Textarea, Badge } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
-import {
-  useDiyStore, DEFAULT_CARD_ORDER, type CardKey, type FieldTarget,
-} from '@/store/diy'
+import { useDiyStore, type FieldTarget } from '@/store/diy'
 import { NAV_ITEMS } from '@/components/layout/AppLayout'
 
-type Tab = 'nav' | 'cards' | 'fields' | 'modules'
+type Tab = 'nav' | 'fields' | 'modules'
 
-const CARD_LABEL: Record<CardKey, string> = {
-  tasks: '今日执行 + 焦点',
-  ongoing: '持续推进',
-  spaces: '空间入口',
-}
-
-/** 设置页里的「界面 DIY」面板：四大自定义能力的控制台 */
+/** 设置页里的「界面 DIY」面板：导航、字段、自建模块三大自定义能力 */
 export function DiyPanel() {
   const [tab, setTab] = useState<Tab>('nav')
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: 'nav', label: '导航', icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
-    { key: 'cards', label: '首页卡片', icon: <LayoutGrid className="h-3.5 w-3.5" /> },
     { key: 'fields', label: '字段', icon: <ListPlus className="h-3.5 w-3.5" /> },
     { key: 'modules', label: '我的模块', icon: <Puzzle className="h-3.5 w-3.5" /> },
   ]
@@ -36,7 +27,7 @@ export function DiyPanel() {
           </span>
           <div>
             <div className="text-sm font-semibold">界面 DIY</div>
-            <div className="text-[11px] text-muted">导航、首页卡片、字段、自建模块 —— 都按你的习惯来</div>
+            <div className="text-[11px] text-muted">导航、字段、自建模块 —— 都按你的习惯来</div>
           </div>
         </div>
 
@@ -56,7 +47,6 @@ export function DiyPanel() {
         </div>
 
         {tab === 'nav' && <NavTab />}
-        {tab === 'cards' && <CardsTab />}
         {tab === 'fields' && <FieldsTab />}
         {tab === 'modules' && <ModulesTab />}
       </CardBody>
@@ -134,36 +124,6 @@ function NavName({ itemKey, label, customName, onRename }: {
   )
 }
 
-/* ---------------- 首页卡片 ---------------- */
-function CardsTab() {
-  const order = useDiyStore((s) => s.cardOrder)
-  const hidden = useDiyStore((s) => s.cardHidden)
-  const toggleCard = useDiyStore((s) => s.toggleCard)
-  const moveCard = useDiyStore((s) => s.moveCard)
-
-  const sorted = DEFAULT_CARD_ORDER.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b))
-  return (
-    <div className="space-y-2">
-      <p className="text-[11px] text-muted">控制总览页三大区块的显示与上下顺序。标题栏始终在最上面。</p>
-      {sorted.map((key, i) => {
-        const isHidden = hidden.includes(key)
-        return (
-          <div key={key} className={cn('flex items-center gap-2 rounded-xl bg-fg/[0.03] px-2.5 py-2', isHidden && 'opacity-50')}>
-            <button onClick={() => toggleCard(key)} className="focus-ring rounded-lg p-1.5 text-muted hover:text-fg" title={isHidden ? '显示' : '隐藏'}>
-              {isHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-            <span className="flex-1 text-xs text-fg/85">{CARD_LABEL[key]}</span>
-            <div className="flex shrink-0 gap-0.5">
-              <button onClick={() => moveCard(key, -1)} disabled={i === 0} className="focus-ring rounded-lg p-1.5 text-muted hover:text-fg disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
-              <button onClick={() => moveCard(key, 1)} disabled={i === sorted.length - 1} className="focus-ring rounded-lg p-1.5 text-muted hover:text-fg disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 /* ---------------- 字段 ---------------- */
 function FieldsTab() {
   const fields = useDiyStore((s) => s.fields)
@@ -174,12 +134,12 @@ function FieldsTab() {
   const [name, setName] = useState('')
 
   const list = fields.filter((f) => f.target === target)
-  const targetLabel: Record<FieldTarget, string> = { aiModels: 'AI 履历', books: '藏书' }
+  const targetLabel: Record<FieldTarget, string> = { aiModels: 'AI 履历' }
   return (
     <div className="space-y-3">
-      <p className="text-[11px] text-muted">给 AI 履历或藏书加你自己的字段（例如「账号」「到期日」）。加完到对应的添加/编辑框里就能填。</p>
+      <p className="text-[11px] text-muted">给 AI 履历加你自己的字段（例如「账号」「到期日」）。加完到对应的添加/编辑框里就能填。</p>
       <div className="flex flex-wrap gap-1.5">
-        {(['aiModels', 'books'] as FieldTarget[]).map((t) => (
+        {(['aiModels'] as FieldTarget[]).map((t) => (
           <button key={t} onClick={() => setTarget(t)} className={cn('focus-ring rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition', target === t ? 'bg-accent/10 text-accent' : 'bg-fg/5 text-muted hover:text-fg')}>
             {targetLabel[t]}
           </button>

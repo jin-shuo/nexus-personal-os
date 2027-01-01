@@ -1,10 +1,10 @@
 /**
  * 备份 / 恢复工具。
  *
- * 为什么单独抽出来：导出原先是在设置页里手写字段清单，加藏书阁之后那份清单
- * 没跟上——用户点「导出」以为备份完整，实际整张书架都没进文件；booksSeeded、
- * archiveJournalSkipped 这类"删过就别再长回来"的标记也一样漏掉，恢复后删掉的
- * 书和日记会复活。
+ * 为什么单独抽出来：导出原先是在设置页里手写字段清单，
+ * 加新模块时那份清单经常没跟上——用户点「导出」以为备份完整，实际整个集合
+ * 都没进文件；各 *Seeded、archiveJournalSkipped 这类"删过就别再长回来"的标记
+ * 也一样漏掉，恢复后删掉的内容会复活。
  *
  * 现在改成从 store 状态整体抽取（只剔除函数型 action），以后加新集合自动进备份。
  * 这个模块同时也是桌面版（exe）数据迁移的地基：导出/导入不依赖浏览器下载行为时，
@@ -25,7 +25,7 @@ export const COLLECTION_KEYS = [
   'courses', 'learningRecords', 'mistakes',
   'tasks', 'projects', 'goals',
   'aiModels', 'agents', 'prompts',
-  'experiments', 'weeklyReviews', 'books',
+  'experiments', 'weeklyReviews',
 ] as const
 
 export type CollectionKey = (typeof COLLECTION_KEYS)[number]
@@ -81,7 +81,7 @@ export interface BackupCheck {
 /**
  * 校验一个"备份形状的对象"。
  *
- * 刻意比老版宽松：**允许缺失集合**。藏书阁上线前导出的老备份没有 books 字段，
+ * 刻意比老版宽松：**允许缺失集合**。早期版本导出的老备份可能没有某些字段，
  * 严格校验会直接拒掉，等于用户的旧备份永远恢复不了。缺失的字段交给
  * normalizeData 补齐；存在但格式不对的仍然拒。
  *

@@ -17,6 +17,10 @@ src/data/gxg/pages.json
 src/data/gxg/plain.json
 # 生成脚本把私人资料写死在代码里（出生地、财务、逐日感情），只留本地
 scripts/gxg-add-jyotish.mjs
+# 2027 流年运势相关：海报含命盘与逐日宜忌，生成脚本把鉴定书内容写死在代码里
+public/gxg/yunshi2027-*.png
+scripts/add-liunian-2027.py
+scripts/patch-gxg-jan2027.py
 
 # 损坏仓库的本地备份（2026-12-12 对象库损坏时留的现场，不进仓库）
 .git.broken-*/

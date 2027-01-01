@@ -301,7 +301,7 @@ function DataSection() {
       const res = await desktop.saveBackup(json, `nexus-backup-${fileStamp()}.json`)
       if (res.canceled) return
       if (!res.ok) { toast(`导出失败：${res.error ?? '未知错误'}`, 'error'); return }
-      toast(`已保存 ${total} 条记录（含 ${meta.counts.books ?? 0} 本书）`)
+      toast(`已保存 ${total} 条记录`)
       return
     }
 
@@ -313,7 +313,7 @@ function DataSection() {
     a.click()
     // 立刻 revoke 会让部分浏览器把下载截成 0 字节，等一拍再释放
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast(`已导出 ${total} 条记录（含 ${meta.counts.books ?? 0} 本书）`)
+    toast(`已导出 ${total} 条记录`)
   }
 
   const startImport = async () => {
@@ -383,7 +383,7 @@ function DataSection() {
         <DataAction
           icon={<FileDown className="h-4 w-4" />}
           title="导出数据"
-          desc={desktop ? '保存完整备份到本地（含书架）' : '下载完整备份（含书架）'}
+          desc={desktop ? '保存完整备份到本地' : '下载完整备份'}
           onClick={exportData}
         />
         <DataAction
@@ -409,8 +409,8 @@ function DataSection() {
         <div className="sm:col-span-2">
           <DataAction
             icon={<Trash2 className="h-4 w-4" />}
-            title="清空全部（含书架）"
-            desc="迁移到桌面版后，给网站清场用——连藏书阁一起清，之后刷新不会再长回来"
+            title="清空全部个人数据"
+            desc="迁移到桌面版后，给网站清场用——清掉全部个人记录，之后刷新不会再长回来"
             danger
             onClick={() => setConfirmHard(true)}
           />
@@ -430,7 +430,7 @@ function DataSection() {
       <div className="flex items-start gap-2 rounded-xl bg-fg/5 px-3 py-2.5 text-[11px] leading-5 text-muted">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
-          备份包含全部模块（任务、目标、日记、藏书等）。导入前会自动留存一份当前数据，误导了可以随时回滚；
+          备份包含全部模块（任务、目标、日记等）。导入前会自动留存一份当前数据，误导了可以随时回滚；
           老备份里缺失的模块会保留现状，不会被清空。
         </span>
       </div>
@@ -527,7 +527,7 @@ function DataSection() {
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
         title="清空本地数据"
-        message="将删除全部任务、目标、项目等个人记录（保留 AI 实验室的履历、工作流、Prompt 库与藏书阁）。此操作无法撤销。"
+        message="将删除全部任务、目标、项目等个人记录（保留 AI 实验室的履历、工作流、Prompt 库）。此操作无法撤销。"
         confirmLabel="全部清空"
         onConfirm={() => { clearAll(); toast('本地数据已清空', 'info') }}
       />
@@ -535,7 +535,7 @@ function DataSection() {
         open={confirmHard}
         onClose={() => setConfirmHard(false)}
         title="清空全部个人数据"
-        message="将删除任务、目标、项目、心情、事件、日记，以及整张书架。AI 实验室的示例内容会保留。此操作无法撤销——如果还没把数据导入桌面版，请先导出备份。"
+        message="将删除任务、目标、项目、心情、事件、日记等全部个人记录。AI 实验室的示例内容会保留。此操作无法撤销——如果还没把数据导入桌面版，请先导出备份。"
         confirmLabel="全部清空"
         onConfirm={() => {
           clearAllHard()
@@ -579,7 +579,6 @@ function DataAction({
 function ShortcutsSection() {
   const rows = [
     { keys: '⌘ / Ctrl + K', desc: '打开全局搜索' },
-    { keys: '⌘ / Ctrl + N', desc: '新建任务' },
     { keys: 'Esc', desc: '关闭弹窗' },
   ]
   return (

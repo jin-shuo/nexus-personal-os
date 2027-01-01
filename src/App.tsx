@@ -1,9 +1,8 @@
 import { useEffect } from 'react'
-import { useAppStore, type Page } from '@/store/app'
+import { useAppStore, DEFAULT_PAGE, type Page } from '@/store/app'
 import { AppShell } from '@/components/layout/AppLayout'
 import { GlobalSearch, } from '@/components/GlobalSearch'
-import { QuickCreate, Toaster } from '@/components/QuickCreate'
-import Overview from '@/pages/Overview'
+import { Toaster } from '@/components/Toaster'
 import Archive from '@/pages/Archive'
 import AIStudio from '@/pages/AIStudio'
 import DouyinTimeline from '@/pages/DouyinTimeline'
@@ -11,7 +10,6 @@ import Screentime from '@/pages/Screentime'
 import WechatAnalysis from '@/pages/WechatAnalysis'
 import Sanji from '@/pages/Sanji'
 import Guanxingge from '@/pages/Guanxingge'
-import BookCollection from '@/pages/BookCollection'
 import Tools from '@/pages/Tools'
 import SettingsPage from '@/pages/Settings'
 import About from '@/pages/About'
@@ -20,9 +18,8 @@ import CustomPage from '@/pages/CustomPage'
 // 纯函数，接收 page 作为参数。
 // 原实现在普通函数里调用 useAppStore(s => s.page)（违反 hooks 规则，
 // 且与外层 :54 的订阅重复），现在只保留外层单一订阅。
-function renderPage(page: Page) {
+function renderPage(page: Page): JSX.Element {
   switch (page) {
-    case 'overview': return <Overview />
     case 'archive': return <Archive />
     case 'ai': return <AIStudio />
     case 'douyin': return <DouyinTimeline />
@@ -30,12 +27,11 @@ function renderPage(page: Page) {
     case 'wechat': return <WechatAnalysis />
     case 'sanji': return <Sanji />
     case 'gxg': return <Guanxingge />
-    case 'bookcase': return <BookCollection />
     case 'tools': return <Tools />
     case 'settings': return <SettingsPage />
     case 'about': return <About />
     // 自定义模块：用户在设置里自己加的页签
-    default: return page.startsWith('custom-') ? <CustomPage pageKey={page} /> : <Overview />
+    default: return page.startsWith('custom-') ? <CustomPage pageKey={page} /> : renderPage(DEFAULT_PAGE)
   }
 }
 
@@ -57,9 +53,6 @@ export default function App() {
       if (key === 'k') {
         e.preventDefault()
         useAppStore.getState().setSearchOpen(true)
-      } else if (key === 'n') {
-        e.preventDefault()
-        useAppStore.getState().setQuickOpen(true)
       }
     }
     window.addEventListener('keydown', handler)
@@ -79,7 +72,6 @@ export default function App() {
         </div>
       </main>
       <GlobalSearch />
-      <QuickCreate />
       <Toaster />
     </AppShell>
   )

@@ -6,17 +6,21 @@ import { persist } from 'zustand/middleware'
  * 也作为 Page 传入（所以这里用 string 兜底，App.tsx 会分流）。
  */
 export type Page =
-  | 'overview' | 'archive' | 'ai' | 'douyin' | 'screentime' | 'wechat' | 'gxg' | 'bookcase' | 'tools'
+  | 'archive' | 'ai' | 'douyin' | 'screentime' | 'wechat' | 'gxg' | 'tools'
   | 'settings' | 'about' | (string & {})
+
+/**
+ * 总览下线后的默认落地页：取导航第一项。
+ * 网页版没有「每日归档」（桌面专属，见 AppLayout 的 DESKTOP_ONLY），落 AI 实验室。
+ */
+export const DEFAULT_PAGE: Page =
+  typeof window !== 'undefined' && window.nexusDesktop ? 'archive' : 'ai'
 
 export type Theme = 'light' | 'dark'
 
 interface AppState {
   page: Page
   setPage: (p: Page) => void
-  /** 藏书阁「站内阅读」跳过来时要打开的玄学页签 */
-  gxgTabRequest: string | null
-  requestGxgTab: (tab: string | null) => void
   theme: Theme
   toggleTheme: () => void
   sidebarCollapsed: boolean
@@ -25,8 +29,6 @@ interface AppState {
   setMobileNavOpen: (b: boolean) => void
   searchOpen: boolean
   setSearchOpen: (b: boolean) => void
-  quickOpen: boolean
-  setQuickOpen: (b: boolean) => void
 }
 
 const prefersDark =
@@ -37,10 +39,8 @@ const prefersDark =
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      page: 'overview',
+      page: DEFAULT_PAGE,
       setPage: (page) => set({ page, mobileNavOpen: false }),
-      gxgTabRequest: null,
-      requestGxgTab: (tab) => set({ gxgTabRequest: tab }),
       theme: prefersDark ? 'dark' : 'light',
       toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
       sidebarCollapsed: false,
@@ -49,8 +49,6 @@ export const useAppStore = create<AppState>()(
       setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
       searchOpen: false,
       setSearchOpen: (searchOpen) => set({ searchOpen }),
-      quickOpen: false,
-      setQuickOpen: (quickOpen) => set({ quickOpen }),
     }),
     {
       name: 'nexus-ui',

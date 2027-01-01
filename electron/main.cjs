@@ -26,9 +26,9 @@ const DIST = isDev
 const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json')
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json')
 
-/** Obsidian 每日归档目录：可在 userData/config.json 里用 archiveDir 覆盖 */
+/** Obsidian 每日归档目录：按年分目录，默认指向当年；可在 userData/config.json 里用 archiveDir 覆盖 */
 const DEFAULT_ARCHIVE_DIR =
-  'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/每日总结归档与记忆/Obsidian试点/日记'
+  `C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/每日总结归档与记忆/Obsidian试点/日记/大学日记/${new Date().getFullYear()}`
 
 /**
  * 抖音账本目录：由 scripts/sync-douyin.mjs 每日镜像写入。
@@ -399,6 +399,23 @@ function readScreentime() {
   }
 }
 
+/** 浏览器窗口标题明细（网页级）：同目录 titles.json，只在本机读，不进打包快照 */
+function readScreentimeTitles() {
+  const dir = screentimeDir()
+  try {
+    const file = path.join(dir, 'titles.json')
+    if (!fs.existsSync(file)) {
+      return { ok: false, dir, days: [], error: `还没有 titles.json：跑一次 node scripts/sync-procrastitracker.mjs 生成` }
+    }
+    const days = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (!Array.isArray(days)) return { ok: false, dir, days: [], error: 'titles.json 不是数组' }
+    const dates = days.map((d) => d && d.date).filter(Boolean).sort()
+    return { ok: true, dir, days, count: days.length, latest: dates.at(-1) || '' }
+  } catch (e) {
+    return { ok: false, dir, days: [], error: e.message }
+  }
+}
+
 function readDouyinItems(date) {
   const dir = douyinDir()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? ''))) {
@@ -511,6 +528,8 @@ function setupIpc() {
     event.returnValue = readScreentime()
   })
   ipcMain.handle('nexus:screentime:dir', () => ({ dir: screentimeDir() }))
+  // 浏览器窗口标题明细：体积可能不小，页面展开浏览器行时才按需来取
+  ipcMain.handle('nexus:screentime:titles', () => readScreentimeTitles())
 
   // 微信分析：启动预取一份统计快照，页面可按需重新读取
   ipcMain.handle('nexus:wechat:meta', () => readWechatMeta())

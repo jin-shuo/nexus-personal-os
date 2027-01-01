@@ -24,7 +24,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadPrivacyRules, makeScrubber, scrubDeep } from './lib/privacy.mjs'
-import { aggregate, parsePtBuffer } from './pt-parse.mjs'
+import { aggregate, aggregateTitles, parsePtBuffer } from './pt-parse.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -60,6 +60,10 @@ export function syncProcrastiTracker({
   scrubber = makeScrubber(loadPrivacyRules(root)),
   keepDays = 400,
   topApps = 12,
+  /** 浏览器窗口标题明细的每 app 每天条数上限 */
+  topTitles = 20,
+  /** titles.json 输出路径；默认写进本地镜像目录（桌面版专用，绝不进 src/data） */
+  titlesDst = mirrorDir ? path.join(mirrorDir, 'titles.json') : null,
 } = {}) {
   const stats = {
     days: 0,
@@ -126,6 +130,23 @@ export function syncProcrastiTracker({
       console.warn(`电脑用时镜像失败（exe 会继续用旧数据）：${e.message}`)
     }
   }
+
+  // 浏览器窗口标题明细（网页级）：只写本地镜像，桌面版经 IPC 读取。
+  // 不进 src/data —— 网页版/打包快照保持「只有程序名」的脱敏口径。
+  if (titlesDst) {
+    try {
+      const titleDays = aggregateTitles(parsed.root, { keepDays, topTitles }).map((d) => scrubDeep(d, scrubber))
+      const titleOut = JSON.stringify(titleDays, null, 2) + '\n'
+      fs.mkdirSync(path.dirname(titlesDst), { recursive: true })
+      if (!fs.existsSync(titlesDst) || fs.readFileSync(titlesDst, 'utf8') !== titleOut) {
+        fs.writeFileSync(titlesDst, titleOut, 'utf8')
+      }
+      stats.titlesDays = titleDays.length
+      stats.titlesLatest = titleDays.at(-1)?.date || ''
+    } catch (e) {
+      console.warn(`浏览器标题明细导出失败（不影响 days.json）：${e.message}`)
+    }
+  }
   return stats
 }
 
@@ -134,7 +155,10 @@ function report(s) {
   console.log(
     `电脑用时同步完成：${s.days} 天，${
       s.added ? '新建' : s.updated ? '已更新' : '无变化'
-    }，最新 ${s.latest || '无'}（PT v${s.version}）${s.mirror ? '，已镜像到 exe 数据目录' : ''}`,
+    }，最新 ${s.latest || '无'}（PT v${s.version}）${s.mirror ? '，已镜像到 exe 数据目录' : ''}` +
+    (s.titlesDays !== undefined
+      ? `；浏览器标题明细 ${s.titlesDays} 天${s.titlesLatest ? `，最新 ${s.titlesLatest}` : ''}`
+      : ''),
   )
 }
 

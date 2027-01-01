@@ -266,25 +266,6 @@ export interface WeeklyReview {
   nextWeek: string
 }
 
-/* ---------- 藏书阁 ---------- */
-export interface Book {
-  id: ID
-  title: string
-  author: string
-  category: string
-  /** 阅读入口链接（公版全文 / 正版渠道 / 站内跳转） */
-  url: string
-  /** 来源平台名，如「微信读书」「维基文库」「NEXUS站内」 */
-  source: string
-  /** 「为何读」一句话解读 */
-  note: string
-  verified: boolean
-  /** 站内已有全文，点击跳页签而非开外链 */
-  internal?: boolean
-  /** DIY 自定义字段：字段名 -> 用户填的值（字段定义存在独立 store） */
-  extra?: Record<string, string>
-}
-
 /* ---------- 数据整体结构（导入/导出校验依据） ---------- */
 export interface NexusData {
   version: number
@@ -324,11 +305,6 @@ export interface NexusData {
   prompts: PromptTemplate[]
   experiments: Experiment[]
   weeklyReviews: WeeklyReview[]
-  /** 藏书阁书目：用户可增删改，删空后不再自动回填 */
-  books: Book[]
-  booksSeeded?: boolean
-  /** 已经补进过书架的种子批次（见 book-seed 的 SEED_PATCHES），避免重复追加 */
-  booksSeedPatch?: string
   /**
    * 已套用的隐私清洗规则版本。
    * 低于 src/lib/privacy.ts 里的 PRIVACY_VERSION 时，数据进 store 会整份重洗一遍

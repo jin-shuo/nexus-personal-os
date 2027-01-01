@@ -9,14 +9,14 @@ import { uid } from '@/lib/utils'
  *   - 导航显隐 / 改名 / 排序
  *   - 首页卡片显隐 / 排序
  *   - 自定义模块（用户自己加的页签）
- *   - 字段自定义（AI 履历 / 藏书 可加自定义字段）
+ *   - 字段自定义（AI 履历可加自定义字段）
  *
  * 这些是「软件长相」的配置，不是用户记录的内容，所以不进主数据、
  * 不进备份校验、不参与隐私清洗。换机重装后想找回，导出这个 localStorage 键即可。
  */
 
 export type CardKey = 'tasks' | 'ongoing' | 'spaces'
-export type FieldTarget = 'aiModels' | 'books'
+export type FieldTarget = 'aiModels'
 
 export interface FieldDef {
   id: string

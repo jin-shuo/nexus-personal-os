@@ -17,8 +17,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadPrivacyRules, makeScrubber } from './lib/privacy.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+/** 日记按年分目录（大学日记/2027/YYYY-MM-DD.md），默认指向当年目录，跨年自动切换 */
 export const ARCHIVE_SRC = process.env.ARCHIVE_SRC ||
-  'C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/每日总结归档与记忆/Obsidian试点/日记'
+  `C:/Users/Administrator/Desktop/AI工作台/WorkBuddy工作台/每日总结归档与记忆/Obsidian试点/日记/大学日记/${new Date().getFullYear()}`
 
 const isDateFile = (f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)
 

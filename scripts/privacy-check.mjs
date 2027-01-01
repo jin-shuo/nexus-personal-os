@@ -35,6 +35,9 @@ const FORBIDDEN_PATHS = [
   [/^src\/data\/wechat\/summary\.json$/, '微信会话统计快照（含真实会话名与人名）'],
   [/^public\/sanji\/corpus\.json$/, '三纪付费课程语料'],
   [/^scripts\/gxg-add-jyotish\.mjs$/, '生成脚本写死了出生地与财务'],
+  [/^public\/gxg\/yunshi2027-.*\.png$/, '2027 流年运势海报（个人命盘与逐日宜忌）'],
+  [/^scripts\/add-liunian-2027\.py$/, '生成脚本写死了运势鉴定书内容'],
+  [/^scripts\/patch-gxg-jan2027\.py$/, '生成脚本写死了逐日宜忌与本命盘度数'],
   [/^release\d*\//, '打包产物内嵌私人 dist'],
 ]
 

@@ -1,6 +1,5 @@
 import type { AIModel, NexusData } from '@/types'
 import { uid, daysAgo, todayStr } from '@/lib/utils'
-import { createSeedBooks, CURRENT_SEED_PATCH } from './book-seed'
 
 /**
  * 「使用过的 AI」示例履历
@@ -552,7 +551,7 @@ AI 时代的个人分工原则：
       {
         id: uid(),
         title: 'NEXUS 数字操作系统',
-        description: '以人为中心的个人智能系统：总览、AI 实验室、抖音时间线、玄学知识库、藏书阁与工具箱。',
+        description: '以人为中心的个人智能系统：总览、AI 实验室、抖音时间线、玄学知识库与工具箱。',
         status: 'active',
         progress: 65,
         createdAt: daysAgo(14) + 'T10:00:00.000Z',
@@ -737,14 +736,12 @@ AI 时代的个人分工原则：
         nextWeek: '把 NEXUS 的 Life 模块打磨到日常可用。',
       },
     ],
-    books: createSeedBooks(),
-    booksSeeded: true,
     demoTasksPruned: true,
   }
 }
 
 /**
- * 出厂数据：只有界面骨架，没有任何示例任务、目标、书或 AI 履历。
+ * 出厂数据：只有界面骨架，没有任何示例任务、目标或 AI 履历。
  *
  * 为什么不再播种演示内容：exe 已经自成一派，新装后第一件事就是导入自己的
  * 备份或直接开记 —— 四五条假任务只是要先删干净的干扰。
@@ -780,8 +777,5 @@ export function createSeed(): NexusData {
     prompts: [],
     experiments: [],
     weeklyReviews: [],
-    books: [],
-    booksSeeded: true,
-    booksSeedPatch: CURRENT_SEED_PATCH,
   }
 }

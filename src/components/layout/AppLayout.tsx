@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  LayoutDashboard, Bot, Video, Sparkles, BookMarked,
-  Settings, Info, Search, Plus, Bell, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
-  ClipboardList, AlertCircle, ChevronRight, Wrench, CalendarRange, MonitorSmartphone, MessageCircle,
+  Bot, Video, Sparkles,
+  Settings, Info, Search, Sun, Moon, Menu, PanelLeftClose, PanelLeftOpen, X,
+  Wrench, CalendarRange, MonitorSmartphone, MessageCircle,
 } from 'lucide-react'
 import { useAppStore, type Page } from '@/store/app'
 import { useDataStore } from '@/store/data'
 import { useDiyStore } from '@/store/diy'
-import { cn, todayStr, isOverdue } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { IconButton } from '@/components/ui/primitives'
 import { GlassSearch } from '@/components/ui/GlassSearch'
 import { Avatar } from '@/components/ui/avatar'
@@ -22,14 +22,12 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'overview', label: '总览', en: 'Overview', icon: <LayoutDashboard className="h-[18px] w-[18px]" /> },
   { key: 'archive', label: '每日归档', en: 'Daily Archive', icon: <CalendarRange className="h-[18px] w-[18px]" /> },
   { key: 'ai', label: 'AI 实验室', en: 'AI Studio', icon: <Bot className="h-[18px] w-[18px]" /> },
   { key: 'douyin', label: '抖音时间线', en: 'Douyin Timeline', icon: <Video className="h-[18px] w-[18px]" /> },
   { key: 'screentime', label: '电脑用时', en: 'Screen Time', icon: <MonitorSmartphone className="h-[18px] w-[18px]" /> },
   { key: 'wechat', label: '微信分析', en: 'WeChat Analysis', icon: <MessageCircle className="h-[18px] w-[18px]" /> },
   { key: 'gxg', label: '玄学知识库', en: 'Occult Library', icon: <Sparkles className="h-[18px] w-[18px]" /> },
-  { key: 'bookcase', label: '藏书阁', en: 'Bookcase', icon: <BookMarked className="h-[18px] w-[18px]" /> },
   { key: 'tools', label: '工具箱', en: 'Tools', icon: <Wrench className="h-[18px] w-[18px]" /> },
 ]
 
@@ -231,107 +229,12 @@ function createDrawerPortal(open: boolean, onClose: () => void, navItems: NavIte
   )
 }
 
-/* ---------------- 点击外部关闭 ---------------- */
-
-function useClickOutside(onClose: () => void) {
-  const ref = useRef<HTMLDivElement>(null)
-  // 调用方几乎都传内联箭头函数，直接放进 deps 会导致每次父级渲染都
-  // 卸载/重挂 document 级监听。用 ref 持有最新回调，deps 保持为空。
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onCloseRef.current()
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-  return ref
-}
-
-/* ---------------- 通知 ---------------- */
-
-function Notifications() {
-  const tasks = useDataStore((s) => s.tasks)
-  const setPage = useAppStore((s) => s.setPage)
-  const [open, setOpen] = useState(false)
-  const ref = useClickOutside(() => setOpen(false))
-  const today = todayStr()
-  const { dueToday, overdue } = useMemo(() => ({
-    dueToday: tasks.filter((t) => !t.done && t.dueDate === today),
-    overdue: tasks.filter((t) => isOverdue(t.dueDate, t.done)),
-  }), [tasks, today])
-  const count = dueToday.length + overdue.length
-
-  return (
-    <div className="relative" ref={ref}>
-      <IconButton onClick={() => setOpen(!open)} title="通知">
-        <Bell className="h-[18px] w-[18px]" />
-        {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-semibold text-white">
-            {count > 9 ? '9+' : count}
-          </span>
-        )}
-      </IconButton>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.98 }}
-            transition={{ duration: 0.15 }}
-            className="card-surface glass-blur absolute right-0 top-11 z-50 w-80 rounded-2xl p-2"
-          >
-            <div className="px-3 py-2 text-xs font-semibold text-muted">待办提醒</div>
-            {count === 0 ? (
-              <div className="flex items-center gap-2.5 px-3 py-3 text-xs text-muted">
-                <ClipboardList className="h-4 w-4 shrink-0" />
-                今天没有到期或逾期的任务
-              </div>
-            ) : (
-              <div className="max-h-64 space-y-1 overflow-y-auto">
-                {overdue.map((t) => (
-                  <div key={t.id} className="flex items-start gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-fg/5">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-                    <div className="min-w-0">
-                      <div className="truncate">{t.title}</div>
-                      <div className="text-[11px] text-danger">已逾期 · {t.dueDate}</div>
-                    </div>
-                  </div>
-                ))}
-                {dueToday.map((t) => (
-                  <div key={t.id} className="flex items-start gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-fg/5">
-                    <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                    <div className="min-w-0">
-                      <div className="truncate">{t.title}</div>
-                      <div className="text-[11px] text-muted">今天到期</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <button
-              onClick={() => { setPage('overview'); setOpen(false) }}
-              className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-accent hover:bg-accent/10"
-            >
-              前往总览
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
 /* ---------------- 顶栏 ---------------- */
 
 function TopBar() {
-  const page = useAppStore((s) => s.page)
   const setPage = useAppStore((s) => s.setPage)
   const setMobileNavOpen = useAppStore((s) => s.setMobileNavOpen)
   const setSearchOpen = useAppStore((s) => s.setSearchOpen)
-  const setQuickOpen = useAppStore((s) => s.setQuickOpen)
   const theme = useAppStore((s) => s.theme)
   const toggleTheme = useAppStore((s) => s.toggleTheme)
   const profile = useDataStore((s) => s.profile)
@@ -349,12 +252,6 @@ function TopBar() {
 
       <div className="flex-1" />
 
-      {page !== 'overview' && (
-        <IconButton onClick={() => setQuickOpen(true)} title="新建任务 (⌘N)">
-          <Plus className="h-[18px] w-[18px]" />
-        </IconButton>
-      )}
-      <Notifications />
       <IconButton onClick={toggleTheme} title={theme === 'dark' ? '切换浅色' : '切换深色'}>
         {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
       </IconButton>

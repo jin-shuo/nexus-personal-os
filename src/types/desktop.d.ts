@@ -53,6 +53,8 @@ export interface NexusDesktopBridge {
   screentimeBundle: ScreentimeBundle
   reloadScreentime: () => Promise<ScreentimeBundle>
   screentimeDir: () => Promise<{ dir: string }>
+  /** 浏览器窗口标题明细（网页级，桌面版本机只读） */
+  screentimeTitles: () => Promise<import('@/lib/screentime').ScreentimeTitlesResult>
   /** preload 在页面脚本前预取的微信统计快照 */
   wechatBundle: WechatSnapshot
   reloadWechat: () => Promise<WechatSnapshot>

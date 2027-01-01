@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   MonitorSmartphone, Clock3, Keyboard, MousePointerClick, Gauge,
-  ChevronDown, Info, AppWindow,
+  ChevronDown, Info, AppWindow, Globe,
 } from 'lucide-react'
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import {
   screentimeDays, screentimeFromLocal, appKind, appLabel, kindTotals, recentTrend,
   KIND_LABEL, KIND_BAR, fmtMinutes, type ScreentimeDay,
+  loadScreentimeTitles, findTitlesFor, findSitesFor, isBrowserApp, type ScreentimeTitlesResult,
 } from '@/lib/screentime'
 
 const todayKey = () => {
@@ -55,29 +56,115 @@ function Stat({
   )
 }
 
-/** 单条程序：名称 + 时长 + 占比条 */
-function AppRow({ name, minutes, max }: { name: string; minutes: number; max: number }) {
+/** 单条程序：名称 + 时长 + 占比条；浏览器（且有日期）可展开看网页标题明细 */
+function AppRow({ name, minutes, max, date }: { name: string; minutes: number; max: number; date?: string }) {
+  const [open, setOpen] = useState(false)
+  const [res, setRes] = useState<ScreentimeTitlesResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const expandable = !!date && isBrowserApp(name)
   const pct = max > 0 ? Math.max(2, Math.round((minutes / max) * 100)) : 0
   const kind = appKind(name)
   const label = appLabel(name)
+
+  const toggle = async () => {
+    const next = !open
+    setOpen(next)
+    if (next && !res && !loading) {
+      setLoading(true)
+      setRes(await loadScreentimeTitles())
+      setLoading(false)
+    }
+  }
+
+  const titles = res ? findTitlesFor(res, date || '', name) : []
+  const sites = res ? findSitesFor(res, date || '', name) : []
+  const siteTop = sites[0]?.minutes || 1
+
   return (
-    <div className="group flex items-center gap-3 rounded-lg px-1 py-1.5">
-      <span
-        className="w-[86px] shrink-0 truncate text-[11px] text-fg/85 sm:w-[124px]"
-        title={label === name ? name : `${label}（进程名 ${name}）`}
+    <div>
+      <div
+        onClick={expandable ? toggle : undefined}
+        role={expandable ? 'button' : undefined}
+        className={cn(
+          'group flex items-center gap-3 rounded-lg px-1 py-1.5',
+          expandable && 'cursor-pointer transition-colors hover:bg-fg/[0.03]',
+        )}
       >
-        {label}
-      </span>
-      <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-fg/[0.06]">
         <span
-          className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-500', KIND_BAR[kind])}
-          style={{ width: `${pct}%` }}
-        />
+          className="w-[86px] shrink-0 truncate text-[11px] text-fg/85 sm:w-[124px]"
+          title={label === name ? name : `${label}（进程名 ${name}）`}
+        >
+          {label}
+        </span>
+        <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-fg/[0.06]">
+          <span
+            className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-500', KIND_BAR[kind])}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted">
+          {fmtMinutes(minutes)}
+        </span>
+        <span className="w-9 shrink-0 text-right text-[10px] text-muted/60">{KIND_LABEL[kind]}</span>
+        {expandable && (
+          <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-muted/60 transition-transform', open && 'rotate-180')} />
+        )}
       </div>
-      <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted">
-        {fmtMinutes(minutes)}
-      </span>
-      <span className="w-9 shrink-0 text-right text-[10px] text-muted/60">{KIND_LABEL[kind]}</span>
+      {expandable && open && (
+        <div className="mb-1 ml-1 space-y-0.5 rounded-lg bg-fg/[0.03] px-2.5 py-2">
+          {loading ? (
+            <p className="py-1 text-[11px] text-muted">读取标题明细…</p>
+          ) : !res?.ok ? (
+            <p className="py-1 text-[11px] text-muted/70">{res?.error || '窗口标题明细不可用'}</p>
+          ) : (
+            <>
+              {sites.length > 0 && (
+                <div className="mb-2">
+                  <p className="mb-1 text-[10px] text-muted/70">网站归类（按标题特征词归站）</p>
+                  <div className="space-y-1">
+                    {sites.map((s) => (
+                      <div key={s.site} className="flex items-center gap-2">
+                        <span className="w-[72px] shrink-0 truncate text-[11px] text-fg/85" title={s.site}>{s.site}</span>
+                        <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-fg/[0.06]">
+                          <span
+                            className="absolute inset-y-0 left-0 rounded-full bg-sky-500/60"
+                            style={{ width: `${Math.max(3, Math.round((s.minutes / siteTop) * 100))}%` }}
+                          />
+                        </span>
+                        <span className="w-14 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted">
+                          {fmtMinutes(s.minutes)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {titles.length > 0 && (
+                <>
+                  <p className="mb-1 text-[10px] text-muted/70">网页标题明细（前 {titles.length} 条）</p>
+                  <div className="space-y-0.5">
+                    {titles.map((t) => (
+                      <div key={t.title} className="flex items-center gap-2">
+                        <Globe className="h-3 w-3 shrink-0 text-muted/50" />
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-fg/80" title={t.title}>{t.title}</span>
+                        <span className="w-14 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted">
+                          {fmtMinutes(t.minutes)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {!titles.length && !sites.length && (
+                <p className="py-1 text-[11px] text-muted/70">这个浏览器当天没有标题记录</p>
+              )}
+              {(titles.length > 0 || sites.length > 0) && (
+                <p className="pt-1.5 text-[10px] text-muted/60">来自 ProcrastiTracker 的窗口标题层，只读本机、不上传。</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -107,7 +194,7 @@ function DayRow({ day }: { day: ScreentimeDay }) {
       {open && (
         <div className="pb-3 pl-1 pr-1">
           {day.apps.map((a) => (
-            <AppRow key={a.name} name={a.name} minutes={a.minutes} max={max} />
+            <AppRow key={a.name} name={a.name} minutes={a.minutes} max={max} date={day.date} />
           ))}
           <p className="mt-2 text-[10px] text-muted/70">{day.summary}</p>
         </div>
@@ -135,7 +222,7 @@ export default function Screentime() {
       <div className="space-y-5">
         <PageHeader
           title="电脑用时"
-          subtitle="ProcrastiTracker 的本地投影 —— 只看程序名，不记录窗口标题"
+          subtitle="ProcrastiTracker 的本地投影 —— 程序级全量；浏览器标题明细只在桌面版可读"
         />
         <Card>
           <Empty
@@ -156,7 +243,7 @@ export default function Screentime() {
     <div className="space-y-5">
       <PageHeader
         title="电脑用时"
-        subtitle="ProcrastiTracker 的本地投影 —— 只到程序名这一层，窗口标题一律不记录"
+        subtitle="ProcrastiTracker 的本地投影 —— 程序级全量；浏览器可展开看网页标题明细（只读本机）"
         action={
           <span
             className={cn(
@@ -305,7 +392,7 @@ export default function Screentime() {
         </CardHeader>
         <CardBody className="space-y-0.5">
           {today.apps.map((a) => (
-            <AppRow key={a.name} name={a.name} minutes={a.minutes} max={maxApp} />
+            <AppRow key={a.name} name={a.name} minutes={a.minutes} max={maxApp} date={today.date} />
           ))}
         </CardBody>
       </Card>

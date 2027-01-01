@@ -69,6 +69,8 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   screentimeBundle,
   reloadScreentime: () => ipcRenderer.invoke('nexus:screentime:meta'),
   screentimeDir: () => ipcRenderer.invoke('nexus:screentime:dir'),
+  /** 浏览器窗口标题明细（网页级）：按需取，展开浏览器行时才调用 */
+  screentimeTitles: () => ipcRenderer.invoke('nexus:screentime:titles'),
   /** 启动时预取的微信统计快照 */
   wechatBundle,
   reloadWechat: () => ipcRenderer.invoke('nexus:wechat:meta'),

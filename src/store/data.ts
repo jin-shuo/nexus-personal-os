@@ -3,13 +3,12 @@ import { persist } from 'zustand/middleware'
 import type {
   NexusData, ID, Thought, JournalEntry, MoodRecord, LifeEvent,
   LearningCourse, LearningRecord, Mistake, Task, Project, Goal,
-  AIModel, AgentWorkflow, PromptTemplate, Experiment, WeeklyReview, Book,
+  AIModel, AgentWorkflow, PromptTemplate, Experiment, WeeklyReview,
   UserProfile, Settings, AIModelConfig, AIModelStatus,
   ThoughtCategory, LearningCategory, LifeEventType, TaskPriority, ProjectStatus, ExperimentStatus,
 } from '@/types'
 import { createSeed, createDemoSeed, createSeedModels } from '@/data/seed'
 import { createSeedAgents, createSeedPrompts } from '@/data/seed-ai'
-import { createSeedBooks, CURRENT_SEED_PATCH } from '@/data/book-seed'
 import aiTerms from '@/data/ai-terms.json'
 import { uid } from '@/lib/utils'
 import { PRIVACY_VERSION, scrubAll } from '@/lib/privacy'
@@ -49,7 +48,7 @@ type Collections =
   | 'thoughts' | 'journals' | 'moods' | 'lifeEvents'
   | 'courses' | 'learningRecords' | 'mistakes'
   | 'tasks' | 'projects' | 'goals' | 'prompts'
-  | 'experiments' | 'weeklyReviews' | 'aiModels' | 'agents' | 'books'
+  | 'experiments' | 'weeklyReviews' | 'aiModels' | 'agents'
 
 /** 集合字段清单与备份/导入校验共用一份（见 lib/backup），避免两处漂移 */
 const REQUIRED_ARRAYS: Collections[] = [...COLLECTION_KEYS]
@@ -80,7 +79,7 @@ export interface DataState extends NexusData {
   resetDemo: () => void
   clearAll: () => void
   /**
-   * 连书架一起清空。
+   * 清空全部个人内容。
    * 用在「数据迁到桌面版后给网站清场」：网站不再保留任何个人内容，
    * 但 AI 实验室的示例履历/工作流/Prompt 属于系统内容，仍然保留。
    */
@@ -592,23 +591,6 @@ const profile: UserProfile = {
       }))
     : base.weeklyReviews
 
-  /* ---- 藏书阁 ----
-   * 以本地电脑当前资料为准：只读已保存的书架，不再播种、也不再按批次补书。
-   * 用户删掉的旧书绝不复活；空数组就是用户自己删空的选择。 */
-  const rawBooks = Array.isArray(d.books) ? objArr(d.books) : []
-  const books: Book[] = rawBooks.map((b) => ({
-        id: makeId(b.id, 'book'),
-        title: str(b.title, '未命名书籍'),
-        author: str(b.author),
-        category: str(b.category, '其他'),
-        url: str(b.url),
-        source: str(b.source),
-        note: str(b.note),
-        verified: bool(b.verified),
-        ...(b.internal === true ? { internal: true } : {}),
-        ...(extraStrMap(b.extra) ? { extra: extraStrMap(b.extra)! } : {}),
-      }))
-
   const result: NexusData = {
     version: 1,
     profile,
@@ -638,9 +620,6 @@ const profile: UserProfile = {
     prompts,
     experiments,
     weeklyReviews,
-    books,
-    booksSeeded: true,
-    booksSeedPatch: CURRENT_SEED_PATCH,
     privacyVersion: num(d.privacyVersion, 0),
     // 术语注入标记跟着一起走，否则每次导入旧备份都会把术语表重新灌进空课程。
     // 从 store 备份来的数据带这个字段；没有（老备份）就沿用当前值。
@@ -673,7 +652,6 @@ function emptyCollections() {
     prompts: [] as PromptTemplate[],
     experiments: [] as Experiment[],
     weeklyReviews: [] as WeeklyReview[],
-    books: [] as Book[],
   }
 }
 
@@ -695,7 +673,6 @@ export const useDataStore = create<DataState>()(
           ...(key === 'aiModels' ? { aiModelsSeeded: true } : {}),
           ...(key === 'agents' ? { agentsSeeded: true } : {}),
           ...(key === 'prompts' ? { promptsSeeded: true } : {}),
-          ...(key === 'books' ? { booksSeeded: true } : {}),
         }) as Partial<DataState>),
 
       updateItem: (key, id, patch) =>
@@ -711,7 +688,6 @@ export const useDataStore = create<DataState>()(
             // 删除同样是"接管"：否则删光后刷新，示例数据又会自己长回来
             ...(key === 'agents' ? { agentsSeeded: true } : {}),
             ...(key === 'prompts' ? { promptsSeeded: true } : {}),
-            ...(key === 'books' ? { booksSeeded: true } : {}),
             // 删掉一篇归档日记，就记下这个日期，之后不再自动补回来
             ...(key === 'journals' && target?.source === 'archive' && target.date
               ? { archiveJournalSkipped: [...(s.archiveJournalSkipped || []), target.date] }
@@ -842,13 +818,10 @@ export const useDataStore = create<DataState>()(
           aiModels: s.aiModels,
           agents: s.agents,
           prompts: s.prompts,
-          // 书架是用户自建内容，清空个人数据时不抹掉
-          books: s.books,
           // 同时标记"已接管"：否则被清空的数据在下次刷新时会把示例重新种回来
           aiModelsSeeded: true,
           agentsSeeded: true,
           promptsSeeded: true,
-          booksSeeded: true,
         })),
 
       clearAllHard: () =>
@@ -861,7 +834,6 @@ export const useDataStore = create<DataState>()(
           aiModelsSeeded: true,
           agentsSeeded: true,
           promptsSeeded: true,
-          booksSeeded: true,
         })),
     }),
     {

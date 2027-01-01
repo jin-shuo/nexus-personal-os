@@ -304,3 +304,179 @@ export function aggregate(root, { keepDays = 400, topApps = 12 } = {}) {
       }
     })
 }
+
+/* ---------- 浏览器窗口标题聚合（网页明细） ---------- */
+
+/**
+ * 只导出浏览器的第二层窗口标题 —— 那一层基本就是网页标题。
+ * 非浏览器的标题（文件名、聊天对象）敏感面更大，仍然不落盘。
+ */
+export const BROWSER_APPS = new Set([
+  'msedge', 'edge', 'chrome', 'chromium', 'firefox', 'brave', 'opera', 'vivaldi',
+  '360se', '360chrome', 'qqbrowser', 'sogouexplorer', 'arc',
+])
+
+/** Edge 的标题里有零宽空格（Microsoft​ Edge），正则要兜住 */
+const BROWSER_SUFFIX_RES = [
+  /\s*[-—–]\s*和另外\s*\d+\s*个(?:页面|标签页)\s*$/i,
+  /\s*和另外\s*\d+\s*个(?:页面|标签页)\s*$/i,
+  /\s*[-—–]\s*(?:Microsoft\s*[\u200b]?\s*Edge|Microsoft\s*Edge|Microsoft Edge|Edge|Google\s*Chrome|Chrome|Chromium|Mozilla\s*Firefox|Firefox|Brave|Vivaldi|Opera|QQ浏览器|360安全浏览器|360极速浏览器|搜狗浏览器)\s*$/i,
+]
+
+/** 洗掉浏览器自加的尾巴，只留页面标题本身 */
+export function cleanBrowserTitle(raw) {
+  let s = String(raw || '').replace(/\s+/g, ' ').trim()
+  for (let i = 0; i < 5; i++) {
+    const next = BROWSER_SUFFIX_RES.reduce((acc, re) => acc.replace(re, ''), s).trim()
+    if (next === s) break
+    s = next
+  }
+  return s || '（空标题）'
+}
+
+/**
+ * 站点归类规则：标题里通常带着站点特征词，按顺序第一个命中的赢。
+ * 加新站点就在这里插一行；匹配不到的归「其他网页」。
+ * 顺序原则：特征越独特的越靠前（如「 on X:」先于通用词）。
+ */
+export const SITE_RULES = [
+  { site: 'B站', patterns: ['哔哩哔哩', 'bilibili', 'b23.tv', 'B站'] },
+  { site: 'X（推特）', patterns: [' on X:', 'twitter'] },
+  { site: '知乎', patterns: ['知乎', 'zhihu'] },
+  { site: '微博', patterns: ['微博', 'weibo'] },
+  { site: '抖音', patterns: ['抖音', 'douyin'] },
+  { site: '小红书', patterns: ['小红书', 'xiaohongshu'] },
+  { site: '豆瓣', patterns: ['豆瓣', 'douban'] },
+  { site: '贴吧', patterns: ['贴吧', 'tieba'] },
+  { site: 'GitHub', patterns: ['github'] },
+  { site: 'CSDN', patterns: ['csdn'] },
+  { site: '掘金', patterns: ['掘金', 'juejin'] },
+  { site: '淘宝/天猫', patterns: ['淘宝', 'taobao', '天猫', 'tmall'] },
+  { site: '京东', patterns: ['京东', 'jd.com'] },
+  { site: '闲鱼', patterns: ['闲鱼', 'goofish'] },
+  { site: '腾讯视频', patterns: ['腾讯视频', 'v.qq.com'] },
+  { site: '爱奇艺', patterns: ['爱奇艺', 'iqiyi'] },
+  { site: '优酷', patterns: ['优酷', 'youku'] },
+  { site: '网易云音乐', patterns: ['网易云', 'music.163'] },
+  { site: 'QQ邮箱', patterns: ['qq邮箱', 'mail.qq.com'] },
+  { site: '微信读书', patterns: ['微信读书', 'weread'] },
+  { site: 'Pixiv', patterns: ['pixiv'] },
+  { site: '百度', patterns: ['百度', 'baidu'] },
+  { site: 'Bing', patterns: ['bing', '必应'] },
+  { site: 'Google', patterns: ['google', '谷歌'] },
+  { site: 'AI 对话', patterns: ['deepseek', 'chatgpt', '豆包', 'doubao', '智谱', 'chatglm', 'kimi', '通义', 'qwen', '文心一言', 'gemini', 'claude', 'grok', 'openrouter', 'huggingface', 'AI Studio', 'AISTUDIO'] },
+]
+
+const SITE_MATCHERS = SITE_RULES.map((r) => ({
+  site: r.site,
+  lower: r.patterns.map((p) => p.toLowerCase()),
+}))
+
+/** 标题 → 站点名；匹配不到归「其他网页」 */
+export function classifySite(title) {
+  const t = String(title || '').toLowerCase()
+  if (!t || t.startsWith('（')) return '其他网页'
+  for (const m of SITE_MATCHERS) {
+    if (m.lower.some((p) => t.includes(p))) return m.site
+  }
+  return '其他网页'
+}
+
+/**
+ * 按天聚合浏览器（及通用浏览器内核应用）的窗口标题时长。
+ *
+ * PT 的树在浏览器上是四层：进程 → 网页标题 → 标签页/profile → 浏览器名，
+ * 时间只记在最深的节点上。所以归属规则是：把每个标题节点（深度 2）的
+ * 整棵子树时间归到该标题；app 节点自己名下的时间（拿不到标题的）归入
+ * 「（窗口标题未细分）」，保证和 days.json 的 app 分钟数能对上账。
+ *
+ * @returns [{ date, apps: [{ app, minutes, titles: [{ title, minutes, keys, clicks }] }] }]
+ */
+export function aggregateTitles(root, { keepDays = 400, topTitles = 20, browserApps = BROWSER_APPS } = {}) {
+  const byDate = new Map() // date -> Map(appLower -> { app, Map(title -> rec), Map(site -> rec) })
+
+  const touch = (date, appLower, appDisplay, title, day) => {
+    let byApp = byDate.get(date)
+    if (!byApp) { byApp = new Map(); byDate.set(date, byApp) }
+    let entry = byApp.get(appLower)
+    if (!entry) { entry = { app: appDisplay, titles: new Map(), sites: new Map() }; byApp.set(appLower, entry) }
+    let rec = entry.titles.get(title)
+    if (!rec) { rec = { seconds: 0, key: 0, clicks: 0 }; entry.titles.set(title, rec) }
+    rec.seconds += day.seconds
+    rec.key += day.key
+    rec.clicks += day.lmb + day.rmb
+    // 站点汇总从全量标题累计，不随 topTitles 截断而失真
+    const site = classifySite(title)
+    let srec = entry.sites.get(site)
+    if (!srec) { srec = { seconds: 0, key: 0, clicks: 0 }; entry.sites.set(site, srec) }
+    srec.seconds += day.seconds
+    srec.key += day.key
+    srec.clicks += day.lmb + day.rmb
+  }
+
+  const isBrowser = (name) => browserApps.has(String(name || '').toLowerCase())
+
+  /** 标题节点整棵子树的时间都算这个标题的（逐条按各自的 nday 归日期，子树可跨天） */
+  const collect = (node, appLower, appDisplay, title) => {
+    for (const day of node.days) touch(dateKey(decodeDate(day.nday)), appLower, appDisplay, title, day)
+    for (const child of node.children) collect(child, appLower, appDisplay, title)
+  }
+
+  const walk = (node, appName, depth) => {
+    const selfName = appName ?? (node === root ? null : cleanAppName(node.name))
+    if (selfName && isBrowser(selfName)) {
+      if (depth === 1) {
+        // app 节点自己名下的时间拿不到标题
+        for (const day of node.days) {
+          touch(dateKey(decodeDate(day.nday)), selfName.toLowerCase(), selfName, '（窗口标题未细分）', day)
+        }
+      } else if (depth === 2) {
+        const title = cleanBrowserTitle(node.name)
+        for (const day of node.days) {
+          touch(dateKey(decodeDate(day.nday)), selfName.toLowerCase(), selfName, title, day)
+        }
+        for (const child of node.children) {
+          collect(child, selfName.toLowerCase(), selfName, title)
+        }
+        return // 子树已收集完，不再往下走
+      }
+    }
+    for (const child of node.children) walk(child, selfName, depth + 1)
+  }
+
+  walk(root, null, 0)
+
+  return [...byDate.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-keepDays)
+    .map(([date, byApp]) => ({
+      date,
+      apps: [...byApp.values()]
+        .map((entry) => {
+          const minutes = round1([...entry.titles.values()].reduce((s, r) => s + r.seconds, 0) / 60)
+          const titles = [...entry.titles.entries()]
+            .map(([title, r]) => ({
+              title,
+              minutes: round1(r.seconds / 60),
+              keys: r.key,
+              clicks: r.clicks,
+            }))
+            .filter((t) => t.minutes > 0)
+            .sort((a, b) => b.minutes - a.minutes)
+            .slice(0, topTitles)
+          const sites = [...entry.sites.entries()]
+            .map(([site, r]) => ({
+              site,
+              minutes: round1(r.seconds / 60),
+              keys: r.key,
+              clicks: r.clicks,
+            }))
+            .filter((t) => t.minutes > 0)
+            .sort((a, b) => b.minutes - a.minutes)
+          return { app: entry.app, minutes, titles, sites }
+        })
+        .filter((a) => a.minutes > 0)
+        .sort((a, b) => b.minutes - a.minutes),
+    }))
+    .filter((d) => d.apps.length > 0)
+}

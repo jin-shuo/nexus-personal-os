@@ -229,7 +229,7 @@ function RoomRows({
                     </button>
                     {rawKey === key && (
                       <div className="mt-2">
-                        <MessageTimeline source="all" room={r.name} title={`${r.name} · 原文`} limit={150} maxHeight="max-h-[380px]" />
+                        <MessageTimeline source="all" room={r.name} title={`${r.name} · 原文`} limit={150} maxHeight="max-h-[380px]" days={r.days} />
                       </div>
                     )}
                   </div>
@@ -631,6 +631,7 @@ export default function WechatAnalysis() {
                   title="原文时间线"
                   limit={200}
                   maxHeight="max-h-[560px]"
+                  days={fRoom ? snap.longTerm?.rooms?.find((x) => x.name === fRoom)?.days : snap.longTerm?.days}
                 />
               </div>
             )}

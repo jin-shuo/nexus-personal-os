@@ -52,6 +52,7 @@ export default function MessageTimeline({
   title = '原文时间线',
   limit = 200,
   maxHeight = 'max-h-[520px]',
+  days,
 }: {
   source?: WechatMessageQuery['source']
   date?: string
@@ -61,6 +62,8 @@ export default function MessageTimeline({
   title?: string
   limit?: number
   maxHeight?: string
+  /** 该筛选条件下所有有记录的日期（含条数），用于日期快捷跳转；不传则用已载入消息里的日期 */
+  days?: { date: string; count: number }[]
 }) {
   const [msgs, setMsgs] = useState<WechatMessage[]>([])
   const [total, setTotal] = useState(0)
@@ -68,11 +71,16 @@ export default function MessageTimeline({
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [err, setErr] = useState('')
+  // 日期快捷筛选：点某天只看那天的原文
+  const [dayFilter, setDayFilter] = useState('')
+
+  // 父级筛选条件变了，日期快捷筛选跟着清空
+  useEffect(() => { setDayFilter('') }, [source, room, sender, keyword, date])
 
   const query = useMemo<WechatMessageQuery>(() => ({
-    source, date: date || undefined, room: room || undefined,
+    source, date: dayFilter || date || undefined, room: room || undefined,
     sender: sender || undefined, keyword: keyword || undefined, limit,
-  }), [source, date, room, sender, keyword, limit])
+  }), [source, date, room, sender, keyword, limit, dayFilter])
 
   useEffect(() => {
     let cancelled = false
@@ -131,6 +139,14 @@ export default function MessageTimeline({
     return map
   }, [msgs])
 
+  // 日期快捷条：优先用父级传入的全量日期，否则从已载入消息里取
+  const dayList = useMemo(() => {
+    if (days?.length) return days
+    const map = new Map<string, number>()
+    for (const m of msgs) map.set(m.day, (map.get(m.day) || 0) + 1)
+    return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, c]) => ({ date: d, count: c }))
+  }, [days, msgs])
+
   return (
     <div className="rounded-xl border border-line/10 bg-card/60">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/10 px-3.5 py-2.5">
@@ -172,6 +188,34 @@ export default function MessageTimeline({
                   ))}
                 </span>
               )}
+            </div>
+          )}
+
+          {dayList.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-line/[0.07] px-3.5 py-2">
+              <span className="text-[10px] text-muted/60">跳到某天：</span>
+              <button
+                onClick={() => setDayFilter('')}
+                className={cn(
+                  'rounded-full px-2.5 py-0.5 text-[10px] tabular-nums transition-colors',
+                  !dayFilter ? 'bg-accent/15 text-accent' : 'bg-fg/[0.045] text-fg/70 hover:bg-fg/[0.08]',
+                )}
+              >
+                全部
+              </button>
+              {dayList.map((d) => (
+                <button
+                  key={d.date}
+                  onClick={() => setDayFilter(dayFilter === d.date ? '' : d.date)}
+                  title={d.date}
+                  className={cn(
+                    'rounded-full px-2.5 py-0.5 text-[10px] tabular-nums transition-colors',
+                    dayFilter === d.date ? 'bg-accent/15 text-accent' : 'bg-fg/[0.045] text-fg/70 hover:bg-fg/[0.08]',
+                  )}
+                >
+                  {d.date.slice(5)} <span className="text-muted/60">{d.count}</span>
+                </button>
+              ))}
             </div>
           )}
 
